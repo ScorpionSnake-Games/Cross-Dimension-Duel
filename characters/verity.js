@@ -108,9 +108,9 @@ registerSkill('verityGift', {
     ctx.restore();
   }
 });
-registerHero({ id:'verity', pack:3, color:'#f2cc05', emblem:'verity', name:'Verity', src:'Verity (web series)',
+registerHero({ id:'verity', pack:3, color:'#f2cc05', emblem:'verity', name:'Verity', src:'Something系列',
   size:'中', hpRaw:60, speed:'中', contact:'低', revive:{hpFrac:1, times:3},
   skill:{type:'verityGift', dmg:'低', range:'小', cd:1.3, every:5, giftCount:3, dmgGain:0.20, hpGain:0.25, spdGain:0.20, horrorDmg:100},
   desc:'Verity：低血量。开局立刻给最近的敌人送第1份礼物，之后每5秒再送1份。礼物让收礼者永久+20%伤害、+25%最大血量、+20%速度。每送出一份礼物，Verity自己获得1次满血复活。3份礼物之后，第4份不再送，而是转成恐怖形态：最大血量/当前血量翻倍、速度+200%、近战伤害暴涨。脸会随着礼物从微笑变成平淡，再变成白牙咧嘴笑，最后彻底恐怖。',
-  i18n:{name:'Verity', src:'Verity (web series)',
+  i18n:{name:'Verity', src:'Something系列',
     desc:'Verity: low HP. Immediately gifts the nearest enemy at the start, then one gift every 5s. Each gift permanently gives its recipient +20% damage, +25% max HP and +20% speed. For every gift sent, Verity gains one full-HP revive. After 3 gifts the 4th is not sent: Verity turns into the horror form, doubling max and current HP, gaining +200% speed and brutally high melee damage. The face shifts from a smile to blank to a toothy grin, then fully horrifying.'} });

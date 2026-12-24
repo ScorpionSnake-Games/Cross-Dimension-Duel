@@ -169,8 +169,8 @@ Open **`index.html`** in any modern browser (double-click it), or just visit the
 | 牧尘 Mu Chen | 大主宰 The Great Ruler | *Set 3.* Immortal golden body: periodically becomes a bigger, harder-hitting, tougher giant |
 | 郑吒 Zheng Zha | 无限恐怖 Terror Infinity | *Set 3.* Gene lock: every 20% of HP lost unlocks a stage (four in all) of damage, speed and dodge that never locks again |
 | 区区 Ququ | 原创·哈利 Original by Harry | *Set 3.* Timed split: very low HP, but every 1.5s each copy splits into another copy with the same current HP (no HP cost), up to 8; melee only |
-| 67男孩 67 Boy | 网络梗 Internet Meme | *Set 3.* 670 HP, every hit deals exactly 67 damage to him; a counter ticks +1 every 2s and loops 0→7. At 6 he is immune to all damage; at 7 he dodges direct single-target hits and fires an infinite-length beam for 99999 damage, like Luo Feng |
-| Verity | Verity (web series) | *Set 3.* Every 5s (and at the start) gifting the nearest enemy +20% damage, +25% max HP and +20% speed; each gift also earns Verity a full-HP revive. After 3 gifts the 4th is replaced by a horror transformation: double HP, +200% speed, very high melee damage |
+| 67男孩 67 Boy | 原创·哈利 Original by Harry | *Set 3.* 670 HP, every hit deals exactly 67 damage to him; a counter ticks +1 every 2s and loops 0→7. At 6 he is immune to all damage; at 7 he dodges direct single-target hits and fires an infinite-length beam for 99999 damage, like Luo Feng |
+| Verity | Something系列 Something Series | *Set 3.* Every 5s (and at the start) gifting the nearest enemy +20% damage, +25% max HP and +20% speed; each gift also earns Verity a full-HP revive. After 3 gifts the 4th is replaced by a horror transformation: double HP, +200% speed, very high melee damage |
 
 Adding a hero = one new file in `characters/` + **one line in `manifest.js`** (never touch `index.html`). See **Project structure** below.
 加角色 = `characters/` 里加一个文件 + **在 `manifest.js` 里加一行**（不用动 index.html），详见下方「项目结构」。
