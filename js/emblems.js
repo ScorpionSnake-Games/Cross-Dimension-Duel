@@ -226,6 +226,8 @@ const EMBLEMS = {
   genelock(c,r){ c.beginPath(); c.arc(0,-r*.2,r*.38,3.1416,0); c.stroke(); c.fillRect(-r*.6,-r*.2,r*1.2,r*.95); },
   // 区区：一粒分成两瓣
   split(c,r){ for(const s of [-1,1]){ c.beginPath(); c.arc(s*r*.36,0,r*.3,0,6.283); c.stroke(); c.beginPath(); c.arc(s*r*.36,0,r*.1,0,6.283); c.fill(); } },
+  // 67男孩：6、7
+  sixtyseven(c,r){ c.textAlign='center'; c.textBaseline='middle'; c.font='bold '+(r*1.05)+'px sans-serif'; c.fillText('67',0,r*.05); },
   // 召唤物通用：小圆点
   dot(c,r){ c.beginPath(); c.arc(0,0,r*.5,0,6.283); c.fill(); },
 };

@@ -3,5 +3,5 @@ const HERO_TAGS={
   summon:['qinmu','shiyu','gaowen','lichangshou','songshuhang','drcell','ququ'],
   growth:['yefan','fanghan','guchensha','lusheng','fangping','weihe','renxiaosu','lvshu','chufeng','zhangxiaofan','shiyu','linfeng','xuqing','william','luangu','henren','yuan','mrwind','zhengzha'],
   control:['tangsan','menghao','panyue','handong','chennan','lindong','linming','xueying','zhangruochen','mofan','yangjian','luli','huoyuhao','wushi','yuanzu'],
-  tank:['jishi','liqiye','panyue','liyao','qinwentian','qinyu','zhangyan','shihao','mengqi','hanli','myers','william','hanxiao','muchen']
+  tank:['jishi','liqiye','panyue','liyao','qinwentian','qinyu','zhangyan','shihao','mengqi','hanli','myers','william','hanxiao','muchen','boy67']
 };

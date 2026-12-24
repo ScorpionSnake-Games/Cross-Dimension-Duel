@@ -712,6 +712,7 @@ function rollDmg(base, atk){
 // 统一掉血入口：先扣护盾，破盾后才扣血。所有伤害都走这里
 function hurt(f, amt){
   if(amt<=0 || f.downT>0) return;                           // 倒地等复活的人不再挨打
+  if(f.c.dmgImmune && f.c.dmgImmune(f)) return;              // 67男孩：计数器6时完全免伤
   // 机制钩子：受伤时机制可自行处理（如细胞分裂——不掉血而是分裂）。返回 true = 已接管，不走常规掉血
   if(f.mechDef && f.mechDef.onHurt && f.mechDef.onHurt(f, amt, f.mechP)) return;
   if(f.markT>0) amt *= f.markMul;                          // 苏铭·魔印：受到伤害放大
