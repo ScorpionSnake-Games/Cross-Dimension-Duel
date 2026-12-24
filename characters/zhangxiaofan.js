@@ -8,7 +8,7 @@ registerSkill('soulDevour', {
   badges:(s,L,T)=>[L('偷伤害','Steals damage'), `${L('伤害','Dmg')} ${T(s.dmg)}`],
   tick(f, dt, s){
     const k=f.sk;
-    f.dmgMult=1+k.got; f.contact=f.baseContact*(1+k.got);
+    f.dmgMult=(1+k.got)*(f.giftDmg||1); f.contact=f.baseContact*f.dmgMult;
     if(k.beam){ k.beam.t-=dt; if(k.beam.t<=0) k.beam=null; }
     k.t-=dt;
     if(k.t<=0){

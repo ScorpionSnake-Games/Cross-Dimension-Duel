@@ -10,19 +10,19 @@ registerSkill('alchemy', {
     if(k.base===null) k.base=f.speed;
     if(k.labelT>0) k.labelT-=dt;
     if(k.buffT>0){ k.buffT-=dt;
-      if(k.buffT<=0){ f.speed=k.base; f.dmgMult=1; f.contact=f.baseContact; } }
+      if(k.buffT<=0){ f.speed=k.base; f.dmgMult=(f.giftDmg||1); f.contact=f.baseContact*f.dmgMult; } }
     k.t-=dt;
     if(k.t<=0 && f.enemies().length>0 && okCast(f)){
       if(f.player) f.castQueued=false;
       // 先清掉上一颗药的效果，再吃新的
-      f.speed=k.base; f.dmgMult=1; f.contact=f.baseContact; k.buffT=0;
+      f.speed=k.base; f.dmgMult=(f.giftDmg||1); f.contact=f.baseContact*f.dmgMult; k.buffT=0;
       const r=Math.random();
       if(r<s.pHeal){
         f.hp=Math.min(f.maxHp, f.hp+f.maxHp*s.heal); k.label=['回春丹','Heal pill'];
       } else if(r<s.pHeal+s.pHaste){
         f.speed=k.base*s.haste; k.buffT=s.buffDur; k.label=['疾风丹','Haste pill'];
       } else if(r<s.pHeal+s.pHaste+s.pPower){
-        f.dmgMult=s.power; f.contact=f.baseContact*s.power; k.buffT=s.buffDur; k.label=['暴血丹','Power pill'];
+        f.dmgMult=s.power*(f.giftDmg||1); f.contact=f.baseContact*f.dmgMult; k.buffT=s.buffDur; k.label=['暴血丹','Power pill'];
       } else {
         // 炸炉：周围敌人吃一发范围伤害，自己也掉血（不会炸死自己）
         explode(f.x, f.y, tier('range',s.range), tier('dmg',s.dmg), f.team);

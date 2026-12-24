@@ -7,7 +7,7 @@ registerSkill('berserk', {
   tick(f, dt, s){
     // 银龙血脉：血越少，伤害越高（含撞击）
     const rage = 1 + (1 - f.hp/f.maxHp)*s.rage;
-    f.dmgMult = rage; f.contact = f.baseContact*rage;
+    f.dmgMult = rage*(f.giftDmg||1); f.contact = f.baseContact*f.dmgMult;
     f.sk.t-=dt;
     if(f.sk.beam){ f.sk.beam.t-=dt; if(f.sk.beam.t<=0) f.sk.beam=null; }
     if(f.sk.t<=0){

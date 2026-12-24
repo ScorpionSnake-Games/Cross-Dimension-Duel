@@ -8,7 +8,7 @@ registerSkill('eternal', {
     // 永生：最大生命持续增长（当前血同步增加，不算回血）
     if(f.sk.baseMax===undefined) f.sk.baseMax=f.maxHp;
     const g=1+Math.min(s.growMax, (battleT-(f.rew||0))*s.growRate);
-    const nm=f.sk.baseMax*g;
+    const nm=f.sk.baseMax*g*(f.giftHp||1);
     if(nm>f.maxHp){ const d=nm-f.maxHp; f.maxHp=nm; f.hp+=d; }
     f.sk.t-=dt;
     if(f.sk.t<=0){

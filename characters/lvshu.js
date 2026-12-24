@@ -22,7 +22,7 @@ registerSkill('grudge', {
       else { const add=f.maxHp*s.hpUp; f.maxHp+=add; f.hp+=add; k.label=['洗髓果实','Vitality fruit']; }
       k.labelT=1.0; k.last=f.hp;
     }
-    f.dmgMult=1+k.fruit.dmg; f.contact=f.baseContact*(1+k.fruit.dmg); f.speed=k.base.speed*(1+k.fruit.spd);
+    f.dmgMult=(1+k.fruit.dmg)*(f.giftDmg||1); f.contact=f.baseContact*f.dmgMult; f.speed=k.base.speed*(1+k.fruit.spd);
     if(k.beam){ k.beam.t-=dt; if(k.beam.t<=0) k.beam=null; }
     k.t-=dt;
     if(k.t<=0){

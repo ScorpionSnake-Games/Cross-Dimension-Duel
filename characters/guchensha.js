@@ -14,7 +14,7 @@ registerSkill('enshrine', {
     if(n < f.sk.lastN){
       const k=f.sk.lastN-n;
       f.sk.stacks=(f.sk.stacks||0)+k;
-      f.dmgMult = 1 + f.sk.stacks*s.gain;
+      f.dmgMult = (1 + f.sk.stacks*s.gain)*(f.giftDmg||1);
       f.hp = Math.min(f.maxHp, f.hp + f.maxHp*0.25*k);
     }
     f.sk.lastN=n;

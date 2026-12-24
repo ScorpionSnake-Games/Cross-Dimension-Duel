@@ -437,7 +437,7 @@ class Fighter{
     this.contactCD = c.contactCD || CONTACT_CD;   // 可按单位自定义撞击冷却
     this.critChance = c.critChance ?? CRIT_CHANCE;
     this.critMult   = c.critMult   ?? CRIT_MULT;
-    this.dmgMult = 1;
+    this.dmgMult = 1; this.giftDmg=1; this.giftHp=1; this.giftSpeed=1;   // Verity礼物：永久属性倍率
     this.mv = c.speedMul ? null : (_moveStyles[c.id] || (_moveStyles[c.id]=moveStyle(c.id)));   // 炮台这类定身单位不加个性
     this.speed = tier('speed', c.speed) * (c.speedMul||1) * (this.mv? this.mv.speed : 1);   // 可按单位加速（近战提速）
     // 索敌转向速度(rad/s)：追击型更黏，拉扯型灵活
@@ -475,7 +475,7 @@ class Fighter{
     if(this.mechDef && this.mechDef.init) this.mechDef.init(this, this.mechP);
   }
   alive(){ return this.hp>0; }
-  curSpeed(){ return this.slowT>0 ? this.speed*this.slowMul : this.speed; }
+  curSpeed(){ return (this.slowT>0 ? this.speed*this.slowMul : this.speed)*(this.giftSpeed||1); }
   enemies(){ const rm=this.realm||0; return fighters.filter(f=>f.alive() && f.team!==this.team && (f.realm||0)===rm); }   // realm：被拉进鬼域的人和域外的人互相选不中
   nearestEnemy(){
     let best=null,bd=1e9;
@@ -797,7 +797,7 @@ function update(dt){
     if(f.dotT>0){ f.dotT-=dt; hurt(f, f.dot*dt); }// 缠绕持续伤害
     // 叶凡·越战越强：伤害随时间成长（同时提升撞击）
     if(f.c.growth){ const g=1+Math.min(f.c.growth.max, (battleT-(f.rew||0))*f.c.growth.rate);
-      f.dmgMult=g; f.contact=f.baseContact*g; }
+      f.dmgMult=g*(f.giftDmg||1); f.contact=f.baseContact*f.dmgMult; }
     // 召唤物寿命
     if(f.summonLife!==undefined){ f.summonLife-=dt; if(f.summonLife<=0) f.hp=0; }
   }

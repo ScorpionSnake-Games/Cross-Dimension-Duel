@@ -9,7 +9,7 @@ registerSkill('devourHeaven', {
     for(const e of f.enemies()){ if(e.isSummon) continue; const p=k.seen.get(e); if(p!==undefined && e.hp<p) lost+=(p-e.hp)/e.maxHp; k.seen.set(e, e.hp); }
     if(lost>0){ const add=Math.min(lost*s.gain, s.cap-k.eaten);                 // 不管是谁打掉的，都算
       if(add>0) k.eaten+=add; f.hp=Math.min(f.maxHp, f.hp+f.maxHp*lost*s.heal); }
-    f.dmgMult=1+k.eaten; f.contact=f.baseContact*(1+k.eaten);
+    f.dmgMult=(1+k.eaten)*(f.giftDmg||1); f.contact=f.baseContact*f.dmgMult;
     basicAttack(f, dt, s);
   },
   draw(f, ctx, s){ const k=f.sk; if(k.eaten<=0) return; ctx.beginPath(); ctx.arc(f.x,f.y,f.r+4,-1.571,-1.571+6.283*k.eaten/s.cap); ctx.strokeStyle='rgba(200,140,255,.9)'; ctx.lineWidth=3; ctx.stroke(); }

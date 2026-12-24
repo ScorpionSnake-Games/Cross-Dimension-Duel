@@ -7,8 +7,8 @@ registerSkill('demonBuddha', {
   tick(f, dt, s){
     const k=f.sk, demon = f.hp > f.maxHp*s.turn;
     k.demon=demon;
-    if(demon){ f.dmgMult=s.demonDmg; f.takeMul=s.demonTake; }                 // 魔：打得狠，挨打也疼
-    else { f.dmgMult=s.buddhaDmg; f.takeMul=s.buddhaTake; f.hp=Math.min(f.maxHp*s.turn, f.hp+f.maxHp*s.regen*dt); }   // 佛：减伤 + 回血（回不过分界线）
+    if(demon){ f.dmgMult=s.demonDmg*(f.giftDmg||1); f.takeMul=s.demonTake; }                 // 魔：打得狠，挨打也疼
+    else { f.dmgMult=s.buddhaDmg*(f.giftDmg||1); f.takeMul=s.buddhaTake; f.hp=Math.min(f.maxHp*s.turn, f.hp+f.maxHp*s.regen*dt); }   // 佛：减伤 + 回血（回不过分界线）
     f.contact=f.baseContact*f.dmgMult;
     if(k.beam){ k.beam.t-=dt; if(k.beam.t<=0) k.beam=null; }
     k.t-=dt;

@@ -19,7 +19,7 @@ registerSkill('shackles', {
       f.slowT=0; f.dotT=0; f.stunT=0; f.silT=0; f.markT=0; f.cdSlowT=0; f.sap=0; f.entTag=false;
     }
     const g=1+k.broken*s.gain;
-    f.dmgMult=g; f.contact=f.baseContact*g; f.speed=k.base.speed*(1+k.broken*s.haste);
+    f.dmgMult=g*(f.giftDmg||1); f.contact=f.baseContact*f.dmgMult; f.speed=k.base.speed*(1+k.broken*s.haste);
     k.t-=dt;
     if(k.t<=0){
       const tg=f.nearestEnemy();

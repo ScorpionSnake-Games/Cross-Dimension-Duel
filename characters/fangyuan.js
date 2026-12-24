@@ -69,10 +69,10 @@ registerSkill('chronoCicada', {
     const g = s.growBase + s.growPerSec * battleT;     // 起点更低、斜率更陡：开局偏弱，越拖越强
     // 春秋蝉耗气运：每发动一次，暴击率就掉一截，五次用完彻底不暴击
     f.critChance = Math.max(0, CRIT_CHANCE - s.critLoss*(f.sk.uses||0));
-    f.dmgMult = g;
-    f.contact  = f.sk.base.contact * g;
+    f.dmgMult = g*(f.giftDmg||1);
+    f.contact  = f.sk.base.contact * f.dmgMult;
     f.speed    = f.sk.base.speed   * Math.min(g, 2.2); // 速度设个上限，免得糊屏
-    const nm = f.sk.base.hp * g;                        // 生命上限同步成长
+    const nm = f.sk.base.hp * g * (f.giftHp||1);          // 生命上限同步成长（含Verity礼物）
     if(nm > f.maxHp){ const add = nm - f.maxHp; f.maxHp = nm; f.hp += add; }
 
     // ---------- 3) 普攻：春秋蝉之外的日常输出 ----------
