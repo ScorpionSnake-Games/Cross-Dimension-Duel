@@ -230,6 +230,8 @@ const EMBLEMS = {
   sixtyseven(c,r){ c.textAlign='center'; c.textBaseline='middle'; c.font='bold '+(r*1.05)+'px sans-serif'; c.fillText('67',0,r*.05); },
   // Verity：简单黄色笑脸
   verity(c,r){ c.beginPath(); c.arc(0,0,r*.92,0,6.283); c.fill(); c.fillStyle='rgba(15,18,26,.85)'; for(const s of [-1,1]){ c.beginPath(); c.ellipse(s*r*.27,-r*.12,r*.11,r*.17,0,0,6.283); c.fill(); } c.strokeStyle='rgba(15,18,26,.85)'; c.lineWidth=r*.14; c.lineCap='round'; c.beginPath(); c.moveTo(-r*.47,r*.16); c.quadraticCurveTo(0,r*.62,r*.47,r*.16); c.stroke(); },
+  // 真正的 Michael Myers：白色面具的轮廓与眼洞
+  mask(c,r){ c.beginPath(); c.ellipse(0,0,r*.68,r*.88,0,0,6.283); c.stroke(); c.beginPath(); c.ellipse(-r*.25,-r*.12,r*.11,r*.17,0,0,6.283); c.fill(); c.beginPath(); c.ellipse(r*.25,-r*.12,r*.11,r*.17,0,0,6.283); c.fill(); c.beginPath(); c.moveTo(-r*.22,r*.38); c.lineTo(r*.22,r*.38); c.stroke(); },
   // 召唤物通用：小圆点
   dot(c,r){ c.beginPath(); c.arc(0,0,r*.5,0,6.283); c.fill(); },
 };

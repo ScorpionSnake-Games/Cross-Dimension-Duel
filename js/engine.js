@@ -443,6 +443,7 @@ class Fighter{
     // 索敌转向速度(rad/s)：追击型更黏，拉扯型灵活
     this.seek = (c.ai==='kite'||['orbitSwords','projectileAoe','entangle','chargeNuke'].includes(c.skill.type)) ? 3.0 : 2.4;
     if(this.mv) this.seek*=this.mv.seek;
+    if(c.straightSeek) this.seek=12;             // 直线追踪需要的转向速率
     this.fleeing=false;                            // 韩立二阶段用
     this.strafe = Math.random()<0.5? 1 : -1;       // 绕圈方向，避免抖动
     const a = Math.random()*Math.PI*2;
@@ -726,6 +727,7 @@ function hurt(f, amt){
     amt-=f.shield; f.shield=0;
   }
   f.hp-=amt;
+  { const d=SKILLS[f.c.skill.type]; if(d&&d.afterHurt) d.afterHurt(f, f.c.skill); }   // 受伤后立刻结算的被动（如 Michael Myers 的低血复活）
 }
 // 蓝银蔓延：把缠绕状态传给队友，时长0.8倍衰减 → 链式但自限
 function spreadEnt(src, dst){
@@ -1035,6 +1037,12 @@ function aiHeading(f, e, dt){
   if(f.confT>0){ if(f.confA===undefined || Math.random()<dt*2.5) f.confA=Math.random()*6.283; return [Math.cos(f.confA), Math.sin(f.confA)]; }
   const vx=e.x-f.x, vy=e.y-f.y, d=Math.hypot(vx,vy)||1;
   const ux=vx/d, uy=vy/d, tx=-uy*f.strafe, ty=ux*f.strafe;   // 指向敌人 / 切向绕圈
+  if(f.c.straightSeek){                                      // Michael Myers：不绕圈，笔直奔向被标记的目标
+    let tg=(f.sk && f.sk.prey && f.sk.prey.alive() && (f.sk.prey.realm||0)===(f.realm||0)) ? f.sk.prey : e;
+    if(!tg) return [0,0];
+    const sx=tg.x-f.x, sy=tg.y-f.y, sl=Math.hypot(sx,sy)||1;
+    return [sx/sl, sy/sl];
+  }
   let ai = f.aiOverride || AI_PICK[f.c.id] || f.c.ai || (SKILLS[f.c.skill.type]||{}).ai || 'chase';   // AI_PICK：js/aipick.js，每个角色实测胜率最高的走位
   // ---- 更讲究的走位，最后都落到 chase / kite / flee 三个基本动作上 ----
   // 对面是蓄力秒杀的（罗峰）：躲也活不了，不如全力压上去抢时间。身边有队友或召唤物挡刀的不用拼命
