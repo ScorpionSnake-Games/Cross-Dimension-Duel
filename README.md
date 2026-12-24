@@ -171,7 +171,7 @@ Open **`index.html`** in any modern browser (double-click it), or just visit the
 | 区区 Ququ | 原创·哈利 Original by Harry | *Set 3.* Timed split: very low HP, but every 1.5s each copy splits into another copy with the same current HP (no HP cost), up to 8; melee only |
 | 67男孩 67 Boy | 原创·哈利 Original by Harry | *Set 3.* 670 HP, every hit deals exactly 67 damage to him; a counter ticks +1 every 2s and loops 0→7. At 6 he is immune to all damage; at 7 he dodges direct single-target hits and fires an infinite-length beam for 99999 damage, like Luo Feng |
 | Verity | Something系列 Something Series | *Set 3.* Every 5s (and at the start) gifting the nearest enemy +20% damage, +25% max HP and +20% speed; each gift also earns Verity a full-HP revive. After 3 gifts the 4th is replaced by a horror transformation: double HP, +200% speed, very high melee damage |
-| 迈克尔·迈尔斯 Michael Myers | 月光光心慌慌 Halloween | *Set 3.* Marks one prey and walks straight at it; teleports in when far. Marked prey takes an extra 200% damage; heavy 3.6s melee strike. At 100 HP or less, revives at full HP and clears statuses after 0.1s, 0.3s, 0.5s, 0.7s… (longer each time) |
+| 迈克尔·迈尔斯 Michael Myers | 月光光心慌慌 Halloween | *Set 3.* Marks one prey and walks straight at it; teleports in when far. Marked prey takes an extra 200% damage; heavy 3.6s melee strike. At 100 HP or less, starts a vulnerable charge (still takes damage, can be killed); if he survives, revives at full HP and clears statuses after 0.1s, 0.3s, 0.5s, 0.7s… (longer each time) |
 
 Adding a hero = one new file in `characters/` + **one line in `manifest.js`** (never touch `index.html`). See **Project structure** below.
 加角色 = `characters/` 里加一个文件 + **在 `manifest.js` 里加一行**（不用动 index.html），详见下方「项目结构」。

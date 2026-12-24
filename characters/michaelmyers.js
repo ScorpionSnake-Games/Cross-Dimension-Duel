@@ -1,4 +1,4 @@
-// characters/michaelmyers.js  真正的 Michael Myers：直线追着标记猎物，远距离瞬移到中距离；一刀很重，血量<=100后隔一段时间满血复活，越复活等得越久。
+// characters/michaelmyers.js  真正的 Michael Myers：直线追着标记猎物，远距离瞬移到中距离；一刀很重，血量<=100后开始可被击杀的蓄力，蓄满才满血复活，越复活等得越久。
 function myersClearStatus(f){
   f.slowT=0; f.slowMul=1; f.dotT=0; f.dot=0; f.stunT=0; f.entTag=false; f.dodgeT=0;
   f.markT=0; f.markMul=1; f.counterT=0; f.erode=0; f.silT=0; f.weak=0; f.sap=0; f.takeMul=1; f.blocks=0;
@@ -8,7 +8,7 @@ function myersClearStatus(f){
 registerSkill('trueMichael', {
   ai:'chase', beamColor:'235,235,245',
   init:(s)=>s.cd,
-  state:()=>({prey:null, reviveN:0, tpFx:0}),
+  state:()=>({prey:null, reviveN:0, reviveT:0, tpFx:0}),
   cd:(f,s)=>({t:f.sk.t,total:s.cd}),
   badges:(s,L,T)=>[L('锁定猎物','Marks a prey'), L('对标记伤害×3','x3 damage to marked'), L('越复活越久','Resurrects slower each time')],
   tick(f,dt,s){
@@ -28,19 +28,17 @@ registerSkill('trueMichael', {
   },
   tickAlways(f,dt,s){
     const k=f.sk; if(k.tpFx>0) k.tpFx-=dt;
-    if(f.downT<=0 && f.hp<=s.reviveAt) this.startWait(f,s);
+    if(k.reviveT>0){
+      k.reviveT-=dt;                                      // 蓄力期间照常被打、可被击杀
+      if(k.reviveT<=0){
+        k.reviveT=0;
+        if(f.hp>0){ f.hp=f.maxHp; k.reviveN++; myersClearStatus(f); }   // 活着蓄满才满血复活并清空状态
+      }
+    }
   },
-  startWait(f,s){
-    if(f.downT>0 || f.hp>s.reviveAt) return;
-    f.hp=Math.max(1,f.hp);
-    f.downT=s.wait0+s.waitStep*f.sk.reviveN;                // 0.1, 0.3, 0.5, 0.7 … 每次更久
-    f.stunT=Math.max(f.stunT,0.05);
-  },
-  afterHurt(f,s){ this.startWait(f,s); },                  // 任何来源的伤害把血打到<=100，立刻开始等
-  onRise(f,s){
-    f.hp=f.maxHp;                                          // 满血复活
-    f.sk.reviveN++;
-    myersClearStatus(f);                                   // 清空身上的状态
+  afterHurt(f,s){                                         // 任何来源的伤害把血打到<=100，开始这次蓄力
+    const k=f.sk;
+    if(f.hp>0 && f.hp<=s.reviveAt && k.reviveT<=0) k.reviveT=s.wait0+s.waitStep*k.reviveN;
   },
   blink(f,e,s){
     const base=Math.atan2(f.y-e.y,f.x-e.x);
@@ -63,11 +61,15 @@ registerSkill('trueMichael', {
       ctx.restore();
     }
     if(f.sk.tpFx>0){ ctx.beginPath(); ctx.arc(f.x,f.y,f.r+5+(0.25-f.sk.tpFx)*30,0,6.283); ctx.strokeStyle='rgba(230,230,255,'+(f.sk.tpFx/0.25)+')'; ctx.lineWidth=2.5; ctx.stroke(); }
+    if(f.sk.reviveT>0){
+      const total=s.wait0+s.waitStep*f.sk.reviveN, prog=1-f.sk.reviveT/total;
+      ctx.beginPath(); ctx.arc(f.x,f.y,f.r+6,-1.571,-1.571+6.283*Math.max(0,Math.min(1,prog))); ctx.strokeStyle='rgba(255,100,85,.95)'; ctx.lineWidth=3; ctx.stroke();
+    }
   }
 });
 registerHero({ id:'michaelmyers', pack:3, color:'#d9e2ec', emblem:'mask', name:'迈克尔·迈尔斯', short:'迈克尔', src:'月光光心慌慌',
   size:'中', hp:'中', speed:'中', contact:'低', straightSeek:true,
   skill:{type:'trueMichael', dmg:'高', range:'小', cd:3.6, markBonus:2, tpWhen:260, tpRange:85, reviveAt:100, wait0:0.1, waitStep:0.2},
-  desc:'真正的 Michael Myers：普通血量，近战。开局标记最近的敌人并一直直线追它（不绕圈）；离标记目标太远（超过260）就瞬移到离它85的位置，85比近战范围大、只用于拉近。对标记目标额外造成200%伤害（共3倍）。一刀很重，但攻击间隔3.6秒。血量降到100及以下会停顿，随后满血复活并清空状态：等待依次为0.1、0.3、0.5、0.7…秒，每次更久。',
+  desc:'真正的 Michael Myers：普通血量，近战。开局标记最近的敌人并一直直线追它（不绕圈）；离标记目标太远（超过260）就瞬移到离它85的位置，85比近战范围大、只用于拉近。对标记目标额外造成200%伤害（共3倍）。一刀很重，但攻击间隔3.6秒。血量降到100及以下会开始蓄力（蓄力期间不无敌、照常受伤，可以被击杀），蓄满后满血复活并清空状态：蓄力依次为0.1、0.3、0.5、0.7…秒，每次更久。',
   i18n:{name:'Michael Myers', short:'Michael', src:'Halloween',
-    desc:'The real Michael Myers: normal HP, melee. Marks the nearest enemy at the start and chases it in a straight line (no circling); when the marked prey is far away (over 260) he teleports to 85 away — farther than his melee reach, only to close the gap. He deals an extra 200% damage to the marked prey (x3 total). His knife hit is very heavy but has a 3.6s cooldown. At 100 HP or less he pauses, then comes back at full HP with all statuses cleared; the wait is 0.1s, then 0.3s, 0.5s, 0.7s... longer each time.'} });
+    desc:'The real Michael Myers: normal HP, melee. Marks the nearest enemy at the start and chases it in a straight line (no circling); when the marked prey is far away (over 260) he teleports to 85 away — farther than his melee reach, only to close the gap. He deals an extra 200% damage to the marked prey (x3 total). His knife hit is very heavy but has a 3.6s cooldown. At 100 HP or less he starts channeling: he is not invulnerable, still takes damage and can be killed during it. If he survives the charge he returns at full HP with all statuses cleared; the charge is 0.1s, then 0.3s, 0.5s, 0.7s... longer each time.'} });
