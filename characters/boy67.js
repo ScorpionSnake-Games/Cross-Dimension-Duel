@@ -3,7 +3,7 @@ registerSkill('sixtySeven', {
   ai:'chase', beamColor:'255,220,90',
   state:(s)=>({count:0, ct:s.every, ray:null}),
   rewind:['count','ct'],                 // 春秋蝉回溯时，计数和倒计时一起倒流
-  badges:(s,L,T)=>[L('受伤最多67','Takes at most 67/hit'), L('每2秒计数+1','Count +1 every 2s'), L('6免伤·7闪单体+光束','6: immune · 7: dodge + beam')],
+  badges:(s,L,T)=>[L('受伤固定67','Takes exactly 67/hit'), L('每2秒计数+1','Count +1 every 2s'), L('6免伤·7闪单体+光束','6: immune · 7: dodge + beam')],
   tickAlways(f, dt, s){
     if(!f.alive()) return;
     const k=f.sk;
@@ -47,9 +47,9 @@ registerSkill('sixtySeven', {
   }
 });
 registerHero({ id:'boy67', pack:3, color:'#f4c430', emblem:'sixtyseven', name:'67男孩', src:'网络梗',
-  size:'中', hpRaw:670, speed:'中', contact:'低', capHit:0.1,
+  size:'中', hpRaw:670, speed:'中', contact:'低', dmgFixed:67,
   dmgImmune:(f)=>f.sk.count===6,
   skill:{type:'sixtySeven', every:2, maxCount:7, beamW:9, nuke:99999},
-  desc:'67男孩：670血。每次受伤最多只掉67血。计数器每2秒+1，0→1→…→7→0循环：计数6时完全免伤；计数7时闪避所有单体直接伤害（不闪持续伤害和范围伤害），并立刻朝最近的敌人射出一道贯穿全场的光束，造成和罗峰一样的99999伤害。',
+  desc:'67男孩：670血。每次受伤固定掉67血（不按原伤害大小结算）。计数器每2秒+1，0→1→…→7→0循环：计数6时完全免伤；计数7时闪避所有单体直接伤害（不闪持续伤害和范围伤害），并立刻朝最近的敌人射出一道贯穿全场的光束，造成和罗峰一样的99999伤害。',
   i18n:{name:'67 Boy', src:'Internet Meme',
-    desc:'67 Boy: 670 HP; each hit can deal at most 67. A counter ticks up every 2s and loops 0→1→…→7→0. At 6 he takes no damage at all. At 7 he dodges single-target direct hits (not damage over time or AoE) and fires an infinite-length beam at the nearest enemy for 99999 damage, the same as Luo Feng.'} });
+    desc:'67 Boy: 670 HP; every hit deals exactly 67 to him. A counter ticks up every 2s and loops 0→1→…→7→0. At 6 he takes no damage at all. At 7 he dodges single-target direct hits (not damage over time or AoE) and fires an infinite-length beam at the nearest enemy for 99999 damage, the same as Luo Feng.'} });

@@ -720,6 +720,7 @@ function hurt(f, amt){
   if(f.erode) amt *= (1 + 0.06*f.erode);                   // 春秋蝉·时光侵蚀：每层+6%受伤
   if(f.takeMul!==1) amt *= f.takeMul;                      // 魔佛：入魔挨打更疼，转佛减伤
   if(f.c.capHit) amt = Math.min(amt, f.maxHp*f.c.capHit);  // 李七夜·不死：单次伤害封顶
+  if(f.c.dmgFixed) amt = f.c.dmgFixed;                     // 67男孩：任何一下受伤都固定为 67
   if(f.shield>0){
     if(amt<=f.shield){ f.shield-=amt; return; }
     amt-=f.shield; f.shield=0;
