@@ -24,6 +24,8 @@ function tick(dt){
   if(!cast(1.15)) return;
   if(!hit(e,17)) return;
   if(!e.alive) return;
+  const ang=Math.atan2(e.y-me.y,e.x-me.x);
+  fx('slash',e.x,e.y,ang,26,'#cbd5e0');
   let i=findMark(e);
   if(i<0){ i=marksE.length; marksE.push(e); marksN.push(0); marksT.push(5); }
   marksN[i]++;
@@ -34,7 +36,8 @@ function tick(dt){
     const p=me.power; me.power=8;
     for(let k=0;k<3 && e.alive;k++) area(e.x,e.y,e.r+0.5,99999);
     me.power=p;
-  } else hit(e,25.5);
+    fx('boom',e.x,e.y,55,'#aab8c8');
+  } else { hit(e,25.5); fx('slash',e.x,e.y,ang,34,'#cbd5e0'); }
 }
 function draw(){
   for(const e of enemies()){
@@ -63,7 +66,7 @@ function blink(e){
   for(let i=0;i<16;i++){
     const a=base+(i%2?1:-1)*Math.ceil(i/2)*0.4;
     const x=e.x+Math.cos(a)*85, y=e.y+Math.sin(a)*85;
-    if(x>me.r && x<W-me.r && y>me.r && y<H-me.r){ moveTo(x,y); return; }
+    if(x>me.r && x<W-me.r && y>me.r && y<H-me.r){ moveTo(x,y); fx('ring',x,y,24,'#ebebf5'); return; }
   }
 }
 function tick(dt){
@@ -74,7 +77,7 @@ function tick(dt){
       if(me.hp>0){
         heal(me,me.maxHp-me.hp);
         reviveN++; credit++;
-        cleanse(); me.taken=1;
+        cleanse(); me.taken=1; fx('ring',me.x,me.y,36,'#ebebf5');
       }
     }
   }
@@ -91,6 +94,7 @@ function tick(dt){
   if(dist(me,e)<45+e.r && cast(10)){
     const stacks=markOf(e);
     if(hit(e,29*(1+stacks))){
+      fx('slash',e.x,e.y,Math.atan2(e.y-me.y,e.x-me.x),38,'#ebebf5');
       if(credit>0){ addMark(e); credit=0; }
     }
   }
