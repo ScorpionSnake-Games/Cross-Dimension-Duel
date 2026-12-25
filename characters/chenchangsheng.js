@@ -25,17 +25,32 @@ registerSkill('swordArray', {
       } else if(!f.player){ k.t=0.15; }
     }
   },
+  // 画面：剑一把把从天上落下来插进地里，插一会儿淡掉，换个位置再落一把。只是画面，伤害还是整片剑阵持续算
+  swordsIn(z, s, fn){
+    const age=s.dur-z.t, N=9, P=1.5, FALL=0.2;
+    for(let i=0;i<N;i++){ const u=age-i*0.085; if(u<0) continue; const n=Math.floor(u/P), p=u-n*P, h=(a,b)=>{ const v=Math.sin(a*127.1+b*311.7+z.x*0.37+z.y*0.19)*43758.5; return v-Math.floor(v); };
+      const g=(i+h(i,n)*0.8)*2.399, r=s.radius*0.9*Math.sqrt((i+0.35+h(n+3,i)*0.5)/N); fn(z.x+Math.cos(g)*r, z.y+Math.sin(g)*r, p/FALL, p-FALL, P-FALL, (h(i,n+7)-0.5)*0.36); } },
   draw(f, ctx, s){
     for(const z of f.sk.zones){
       const a=Math.min(1, z.t/0.4);
       ctx.beginPath(); ctx.arc(z.x,z.y,s.radius,0,6.283);
-      ctx.fillStyle=`rgba(150,210,255,${0.10*a})`; ctx.fill();
-      ctx.strokeStyle=`rgba(170,220,255,${0.7*a})`; ctx.lineWidth=2; ctx.stroke();
-      for(let i=0;i<7;i++){ const ang=i*0.897+z.t*1.6, rr=s.radius*(0.25+0.6*((i*37%10)/10));   // 阵中的剑
-        const x=z.x+Math.cos(ang)*rr, y=z.y+Math.sin(ang)*rr;
-        FX.sword(ctx, x, y-3*Math.sin(z.t*5+i), Math.PI/2, 26, '120,190,255', 0.95*a); }
-      FX.rune(ctx, z.x, z.y, s.radius*0.9, '170,220,255', 0.3*a, z.t*0.6, 8);
+      ctx.fillStyle=`rgba(255,205,90,${0.10*a})`; ctx.fill();
+      ctx.strokeStyle=`rgba(245,190,60,${0.75*a})`; ctx.lineWidth=2; ctx.stroke();
+      FX.rune(ctx, z.x, z.y, s.radius*0.9, '240,185,60', 0.35*a, z.t*0.6, 8);
+      SKILLS.swordArray.swordsIn(z, s, (x,y,q,t,T,lean)=>{
+        if(q<1){ ctx.fillStyle=`rgba(40,28,8,${0.45*q*a})`; ctx.beginPath(); ctx.ellipse(x,y,9*q,3.5*q,0,0,6.283); ctx.fill(); return; }      // 影子先到
+        const al=a*Math.min(1,(T-t)/0.35), k=Math.max(0,1-t/0.28);
+        if(k>0){ ctx.strokeStyle=`rgba(255,226,130,${0.9*k*a})`; ctx.lineWidth=3*k+0.5; ctx.beginPath(); ctx.ellipse(x,y,6+24*(1-k),(6+24*(1-k))*0.45,0,0,6.283); ctx.stroke();       // 落地一震
+          for(let i=0;i<5;i++){ const g=-0.4-i*0.58, d=8+20*(1-k); ctx.fillStyle=`rgba(255,215,120,${k*a})`; ctx.fillRect(x+Math.cos(g)*d-1.5,y+Math.sin(g)*d*0.8-1.5,3,3); } }
+        const sh=k*Math.sin(t*70)*0.06; ctx.save(); ctx.beginPath(); ctx.rect(x-40,y-80,80,80); ctx.clip();                                     // 剑尖埋在地里
+        FX.sword(ctx, x-Math.sin(lean+sh)*13, y-13, Math.PI/2+lean+sh, 42, '205,140,20', 0.95*al, '255,214,92'); ctx.restore();
+        ctx.fillStyle=`rgba(190,130,30,${0.5*al})`; ctx.beginPath(); ctx.ellipse(x,y,6,2.4,0,0,6.283); ctx.fill(); });
     }
+  },
+  drawOver(f, ctx, s){       // 正在往下掉的剑盖在最上面
+    for(const z of f.sk.zones) SKILLS.swordArray.swordsIn(z, s, (x,y,q,t,T,lean)=>{ if(q>=1) return; const h=190*(1-q*q);
+      const g=ctx.createLinearGradient(x,y-h-110,x,y-h-20); g.addColorStop(0,'rgba(255,205,90,0)'); g.addColorStop(1,'rgba(255,228,140,.65)'); ctx.strokeStyle=g; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(x,y-h-110); ctx.lineTo(x,y-h-20); ctx.stroke();
+      FX.sword(ctx, x, y-h-18, Math.PI/2+lean*0.3, 42, '205,140,20', Math.min(1,q*3), '255,214,92'); });
   }
 });
 registerHero({ id:'chenchangsheng', pack:2, color:'#bfe0ff', emblem:'swords3', name:'陈长生', src:'择天记',

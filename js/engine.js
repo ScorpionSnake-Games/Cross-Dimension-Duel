@@ -469,7 +469,7 @@ class Fighter{
     c=fullHero(c); this.c=c; this.team=team; this.id=c.id;
     // 各种技能后来才会往身上加的字段，先全部占好位：所有角色长得一样，引擎读字段快得多（值还是 undefined，不影响任何判断）
     this.realm=this.downT=this.rew=this.kb=this.confT=this.confA=this.revives=this.colony=this.isSummon=this.summonLife=this.owner=this._hp0=this.hzC=this.cornerDir=this.cornerT=this.blockFlash=
-      this.flipT=this.flipFlash=this._scd=this.dodgeP=this.luckFlash=this.burst=this.bornAt=this.xqPoison=this.antiHeal=this.antiHealT=this.ud=this.tb=this.pick=this._u=undefined;
+      this.flipT=this.flipFlash=this._scd=this.dodgeP=this.luckFlash=this.burst=this.bornAt=this.xqPoison=this.antiHeal=this.antiHealT=this.ud=this.tb=this.pick=this._u=this.boS=this.boP=this.boK=this.go=this.mh0=undefined; this.boT=0;
     this.r = tier('size', c.size);
     // 血量/撞击：默认走档位；也允许 hpRaw/contactRaw 直接给精确值（机制型角色用）
     this.maxHp = (c.hpRaw!==undefined ? c.hpRaw : tier('hp', c.hp)) * (c.hpMul||1) * (BALANCE_HP[c.id]||1);   // BALANCE_HP：js/balance.js 里的平衡微调表
@@ -519,7 +519,7 @@ class Fighter{
     if(this.mechDef && this.mechDef.init) this.mechDef.init(this, this.mechP);
   }
   alive(){ return this.hp>0; }
-  curSpeed(){ return (this.slowT>0 ? this.speed*this.slowMul : this.speed)*(this.giftSpeed||1); }
+  curSpeed(){ const s=(this.boT>0 ? this.speed*this.boS : this.speed)*(this.giftSpeed||1); return this.slowT>0 ? s*this.slowMul : s; }
   enemies(){ const F=fighters, rm=this.realm||0, tm=this.team, o=[]; for(let i=0;i<F.length;i++){ const f=F[i]; if(f.hp>0 && f.team!==tm && (f.realm||0)===rm) o.push(f); } return o; }   // realm：被拉进鬼域的人和域外的人互相选不中
   nearestEnemy(){
     let best=null,bd=1e9;
@@ -794,6 +794,7 @@ function loop(t){
 function rollDmg(base, atk){
   if(atk && atk.ud) base *= atk.ud;                      // 逆风补偿
   if(atk && atk.tb) base *= atk.tb;                      // 多人局平衡
+  if(atk && atk.boT>0) base *= atk.boP;                  // 代码角色给的临时增减伤
   if(atk && atk.auraBuff) base *= (1 + atk.auraBuff);   // 江南·玄天光环：友军增伤
   if(atk && atk.erode) base *= Math.pow(0.93, atk.erode); // 春秋蝉·时光侵蚀：每层-7%输出
   if(atk && (atk.weak || atk.sap)) base *= Math.max(0.2, (1-(atk.weak||0))*(1-(atk.sap||0)));   // 心之领域压制 / 噬魂偷走的伤害
@@ -805,16 +806,18 @@ function rollDmg(base, atk){
   return v * (1+extra);
 }
 // 统一掉血入口：先扣护盾，破盾后才扣血。所有伤害都走这里
+let hitBy=null;                 // 正在挨的这一下是谁打的（只有伤害入口知道）
 function hurt(f, amt, src){
   if(amt<=0 || f.downT>0) return;                           // 倒地等复活的人不再挨打
   if(f.c.dmgImmune && f.c.dmgImmune(f)) return;              // 67男孩：计数器6时完全免伤
   // 机制钩子：受伤时机制可自行处理（如细胞分裂——不掉血而是分裂）。返回 true = 已接管，不走常规掉血
   if(f.mechDef && f.mechDef.onHurt && f.mechDef.onHurt(f, amt, f.mechP)) return;
-  f._lastHurtBy = src || null;                             // 致命伤/击杀记录来源（西格玛男人等）
+  f._lastHurtBy = (src!==undefined ? src : hitBy) || null;                             // 致命伤/击杀记录来源（西格玛男人等）
   if(f.markT>0) amt *= f.markMul;                          // 苏铭·魔印：受到伤害放大
   if(recMode && amt>=1) floaters.push({x:f.x, y:f.y-f.r-4, v:amt, t:0.85});  // 飘伤害数字
   if(f.erode) amt *= (1 + 0.06*f.erode);                   // 春秋蝉·时光侵蚀：每层+6%受伤
   if(f.takeMul!==1) amt *= f.takeMul;                      // 魔佛：入魔挨打更疼，转佛减伤
+  if(f.boT>0) amt *= f.boK;                                // 代码角色给的临时易伤 / 减伤
   if(f.c.resist) amt *= 1-f.c.resist;                      // 自制角色的通用属性：受伤减免
   if(f.c.capHit) amt = Math.min(amt, f.maxHp*f.c.capHit);  // 李七夜·不死：单次伤害封顶
   if(f.c.dmgFixed) amt = f.c.dmgFixed;                     // 67男孩：任何一下受伤都固定为 67
@@ -824,7 +827,7 @@ function hurt(f, amt, src){
   }
   f.hp-=amt;
   { const d=SKILLS[f.c.skill.type]; if(d&&d.afterHurt) d.afterHurt(f, f.c.skill); }   // 受伤后立刻结算的被动（如 Michael Myers 的低血复活）
-  if(HOOK.hurt && f.sk.vm) HOOK.hurt(f, amt);
+  if(HOOK.hurt && f.sk.vm) HOOK.hurt(f, amt, hitBy);
 }
 // 蓝银蔓延：把缠绕状态传给队友，时长0.8倍衰减 → 链式但自限
 function spreadEnt(src, dst){
@@ -851,7 +854,7 @@ function damage(f, amt, cdTable, cdKey, cd, atk){
   }
   if(luckOrBlock(f)) return false;
   if(atk && atk.c.skill.femaleBonus && f.gender==='f') amt *= 1+atk.c.skill.femaleBonus;   // 西格玛男人：对女性 +500%
-  const v=rollDmg(amt, atk); hurt(f, v, atk); doReflect(f, v, atk); if(HOOK.ram && atk && atk.sk.vm) HOOK.ram(atk, f); return true;
+  const v=rollDmg(amt, atk); hitBy=atk||null; hurt(f, v, atk); hitBy=null; doReflect(f, v, atk); if(HOOK.ram && atk && atk.sk.vm) HOOK.ram(atk, f); return true;
 }
 // 单体命中：可被闪避（近战/飞剑/子弹用）。AoE 直接调 hurt，不可闪避
 function hitSingle(f, base, atk){
@@ -879,6 +882,7 @@ function update(dt){
     if(f.slowT>0) f.slowT-=dt;
     if(f.slowT<=0) f.entTag=false;                // 缠绕结束，清蔓延标记
     if(f.stunT>0) f.stunT-=dt;                    // 石化定身
+    if(f.boT>0) f.boT-=dt;                        // 代码角色给的临时增减益
     if(f.dodgeT>0) f.dodgeT-=dt;                  // 占卜闪避窗口
     if(f.markT>0) f.markT-=dt;                    // 魔印增伤
     if(f.counterT>0) f.counterT-=dt;              // 反震窗口
@@ -1149,6 +1153,7 @@ function steer(vx,vy,tx,ty,speed,rate,dt){
 function aiHeading(f, e, dt){
   if(f.confT>0){ if(f.confA===undefined || Math.random()<dt*2.5) f.confA=Math.random()*6.283; return [Math.cos(f.confA), Math.sin(f.confA)]; }
   if(f.sk.vm){ const g=HOOK.heading(f); if(g) return g; }
+  if(f.go!==undefined) return [Math.cos(f.go),Math.sin(f.go)];      // 代码角色的召唤物：主人指定了往哪走
   const vx=e.x-f.x, vy=e.y-f.y, d=Math.hypot(vx,vy)||1;
   const ux=vx/d, uy=vy/d, tx=-uy*f.strafe, ty=ux*f.strafe;   // 指向敌人 / 切向绕圈
   if(f.c.straightSeek){                                      // Michael Myers：不绕圈，笔直奔向被标记的目标
@@ -1243,7 +1248,7 @@ function knockback(tg, ang, dist, dur, onSlam){
    拍的是全部东西：每个单位身上的所有字段（位置、血量、技能冷却、倒地计时、攒的层数、控制和增益…）和场上所有飞行物。
    不用每个技能自己声明要倒流什么，新角色写完就自动支持。场上有会倒流的人时才拍，每 0.05 秒一张，留最近 5.5 秒。 */
 let worldHist=[], _histN=0;
-const REW_FIX={c:1, mechDef:1, mechP:1, mv:1, player:1, pnum:1, castQueued:1, _u:1};          // 开打后不变的，和玩家操控相关的：不拍
+const REW_FIX={c:1, mechDef:1, mechP:1, mv:1, player:1, pnum:1, castQueued:1, _u:1, mh0:1};          // 开打后不变的，和玩家操控相关的：不拍
 const REW_KEEP={sk:1, rew:1, maxHp:1, speed:1, dmgMult:1, contact:1, baseContact:1, critChance:1, critMult:1, sap:1, maxShield:1};   // 发动倒流的人带着记忆回去：自己的技能状态和成长不倒流
 function rewCopy(v, memo){          // 深拷贝；单位只记是谁，角色设定这类不变的也只记引用
   if(v===null || typeof v!=='object') return v;
@@ -1282,7 +1287,7 @@ function worldRestore(h, by, only){
     u.hp=Math.min(u.maxHp, hp); u._scd=false;
   }
   if(only) return;
-  for(const u of fighters) if(!was.has(u)) u.hp=0;          // 那一刻还没出生的：抹掉
+  for(const u of fighters) if(!was.has(u)){ u.hp=0; if(u.sk.vm) u.sk.vm.dead=true; }          // 那一刻还没出生的：抹掉
   pendingSpawns=[]; [projectiles,swords,explosions,meteors,bullets,bolts]=h.fly.map(a=>rewCopy(a,memo));
 }
 // 新角色通用的普攻：冷却好了就打最近的敌人。opts 可以改射程 / 伤害 / 冷却。命中返回目标，否则返回 null
@@ -1547,7 +1552,9 @@ function draw(){
       for(let k=0;k<s.count;k++){
         const ang=f.sk.ang+k*(Math.PI*2/s.count);
         const sx=f.x+Math.cos(ang)*s.orbitR, sy=f.y+Math.sin(ang)*s.orbitR;
-        FX.sword(ctx, sx, sy, ang+Math.PI/2, 24, '95,180,240', 1);
+        const g=Math.min(1,(s.orbitTime-f.sk.t)/0.3), u=1-(1-g)*(1-g);        // 剑尖朝外；刚长出来时从身边伸出去
+        const px=f.x+(sx-f.x)*(0.5+0.5*u), py=f.y+(sy-f.y)*(0.5+0.5*u), tg=f.sk.t<0.25 ? f.nearestEnemy() : null;
+        FX.sword(ctx, px, py, tg ? FX.turn(ang, Math.atan2(tg.y-py,tg.x-px), Math.min(1,(0.25-f.sk.t)/0.18)) : ang, 34*(0.3+0.7*u), '95,180,240', u);      // 出手前先把剑尖转向敌人
       }
     }
     // 球体

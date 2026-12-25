@@ -5,6 +5,7 @@
 // 每一步能做的事有上限（OPS），写了死循环也不会卡住游戏。没有时间和系统随机数，联机时每台设备算出来的是同一场。
 // 微信不允许小程序带 JavaScript 解释器，所以小游戏版不带这个文件，代码角色只能在网页版用。
 const SCRIPT=(function(){
+  const VER=2;                   // 接口版本：能用的功能变了就加一，联机时两边要一样
   const MAXCODE=8000, OPS=20000, MAXARR=600, MAXSTR=200, DEPTH=40;
   class Err extends Error{ constructor(line,zh,en){ super(L(zh,en)); this.line=line; } }
   const say=e=>(e.line?L('第 '+e.line+' 行：','Line '+e.line+': '):'')+e.message;
@@ -68,12 +69,14 @@ const SCRIPT=(function(){
 
   function parse(src){
     const T=lex(src); let p=0; const used=new Set();
+    // 后来才加的名字：以前写的角色可能拿它们当变量名，那就以角色自己写的为准，老角色照样能用
+    const taken=new Set(); T.forEach((t,i)=>{ if(['let','const','var','function'].includes(t.t) && T[i+1] && LATER.has(T[i+1].v)) taken.add(T[i+1].v); });
     const at=t=>T[p].t===t, line=()=>T[p].line;
     const eat=t=>{ if(!at(t)) throw new Err(line(),'这里应该是 '+t+'，但写的是 '+(T[p].v===''?'代码结尾':T[p].v),'Expected '+t+' but found '+(T[p].v===''?'the end':T[p].v)); return T[p++]; };
     const opt=t=>at(t) && (p++,true);
     // 作用域：块里的变量放在所在函数的 frame 里，各占一格
     const root={vars:new Map(), fn:null, up:null}; root.fn={size:0, up:null, root:true}; let sc=root;
-    const declare=(name,ln,konst)=>{ if(sc.vars.has(name)) throw new Err(ln,name+' 重复定义了',name+' is declared twice'); if(API[name] || name==='Math' || name==='hero' || VARS[name]) throw new Err(ln,name+' 是游戏自带的名字，换一个',name+' is a built-in name; pick another'); const s={i:sc.fn.size++, fn:sc.fn, konst}; sc.vars.set(name,s); return s; };
+    const declare=(name,ln,konst)=>{ if(sc.vars.has(name)) throw new Err(ln,name+' 重复定义了',name+' is declared twice'); if(!LATER.has(name) && (API[name] || name==='Math' || name==='hero' || VARS[name])) throw new Err(ln,name+' 是游戏自带的名字，换一个',name+' is a built-in name; pick another'); const s={i:sc.fn.size++, fn:sc.fn, konst}; sc.vars.set(name,s); return s; };
     const lookup=name=>{ for(let s=sc;s;s=s.up){ const v=s.vars.get(name); if(v){ let h=0; for(let f=sc.fn;f!==v.fn;f=f.up) h++; return {h,i:v.i,v}; } } return null; };
     const inBlock=f=>{ sc={vars:new Map(), fn:sc.fn, up:sc}; const o=f(); sc=sc.up; return o; };
     const readVar=(h,i)=> h===0 ? r=>r.v[i] : h===1 ? r=>r.up.v[i] : r=>{ let f=r; for(let k=0;k<h;k++) f=f.up; return f.v[i]; };
@@ -133,8 +136,8 @@ const SCRIPT=(function(){
       if(t.t==='id'){ p++;
         if(t.v==='Math'){ eat('.'); const k=T[p++].v; if(Object.prototype.hasOwnProperty.call(MCONST,k)){ const v=MCONST[k]; return r=>v; } if(!Object.prototype.hasOwnProperty.call(MATH,k)) throw new Err(ln,'没有 Math.'+k,'There is no Math.'+k); const as=args(), f=MATH[k]; return r=>{ VM.line=ln; return f(...as.map(a=>num0(a(r)))); }; }
         const q=lookup(t.v); if(q){ const e=readVar(q.h,q.i); e.lv=l=>writeVar(q,l); return e; }
-        if(Object.prototype.hasOwnProperty.call(VARS,t.v)){ const f=VARS[t.v]; return r=>f(); }
-        if(Object.prototype.hasOwnProperty.call(API,t.v)){ used.add(t.v); if(!at('(')) throw new Err(ln,t.v+' 是功能，后面要加括号',t.v+' is a function; call it with ()'); const a=API[t.v], as=args(); const f=a.f, c=a.c||3, d=!!a.draw, both=!!a.both, name=t.v;
+        if(!taken.has(t.v) && Object.prototype.hasOwnProperty.call(VARS,t.v)){ const f=VARS[t.v]; return r=>f(); }
+        if(!taken.has(t.v) && Object.prototype.hasOwnProperty.call(API,t.v)){ used.add(t.v); if(!at('(')) throw new Err(ln,t.v+' 是功能，后面要加括号',t.v+' is a function; call it with ()'); const a=API[t.v], as=args(); const f=a.f, c=a.c||3, d=!!a.draw, both=!!a.both, name=t.v;
           return r=>{ const x=as.map(e=>e(r)); VM.line=ln; step(c); if(!both){ if(d && MODE!==1) throw new Err(ln,name+' 是画图用的，只能写在 draw 里',name+' draws; use it inside draw()'); if(!d && MODE===1) throw new Err(ln,name+' 不能写在 draw 里',name+' cannot be used inside draw()'); } return f(...x); }; }
         const later=t.v, fr=sc; pending.push(()=>{ const s0=sc; sc=fr; const z=lookup(later); sc=s0; if(!z) throw new Err(ln,'没有 '+later+' 这个东西（写错名字了，或者游戏没有这个功能）','Unknown name '+later+' (a typo, or the game has no such feature)'); q2=readVar(z.h,z.i); lv2=l=>writeVar(z,l); });
         let q2=null, lv2=null; const e=r=>q2(r); e.lv=l=>{ let w=null; pending.push(()=>{ w=lv2(l); }); return (r,x)=>w(r,x); }; return e; }
@@ -170,7 +173,7 @@ const SCRIPT=(function(){
       const s=stmt(); if(s) (s.hoist?fns:top).push(s); }
     for(const f of pending) f();
     if(!head) throw new Err(1,'缺少 hero({ name:..., hp:... })','Missing hero({ name:..., hp:... })');
-    const hooks={}; for(const h of HOOKS){ const v=root.vars.get(h); if(v) hooks[h]=v.i; }
+    const hooks={}; for(const h of HOOKS){ const v=root.vars.get(h); if(v && (!LATER.has(h) || T.some((q,i)=>q.t==='function' && T[i+1].v===h))) hooks[h]=v.i; }
     if(hooks.tick===undefined) throw new Err(1,'缺少 function tick(dt){...}，机制要写在里面','Missing function tick(dt){...}; the mechanic goes in it');
     return { head, used, size:root.fn.size, init:r=>{ for(const f of fns) f(r); for(const f of top) f(r); }, hooks };
     // hero({...}) 里只认常数：文字、数字、true/false、数组
@@ -185,20 +188,21 @@ const SCRIPT=(function(){
   const wrap=f=> f ? (f._u || (f._u=new Unit(f))) : null;
   const n=(v,lo,hi,d)=>{ v=Number(v); if(!isFinite(v)) v=d; return v<lo?lo:v>hi?hi:v; };
   const UG={ x:f=>f.x, y:f=>f.y, vx:f=>f.vx, vy:f=>f.vy, r:f=>f.r, hp:f=>Math.max(0,f.hp), maxHp:f=>f.maxHp, shield:f=>f.shield, speed:f=>f.curSpeed(), facing:f=>Math.atan2(f.vy,f.vx), alive:f=>f.hp>0,
-    summon:f=>!!f.isSummon, mine:f=>f.owner===VM.f, enemy:f=>f.team!==VM.f.team, stunned:f=>f.stunT>0, slowed:f=>f.slowT>0, silenced:f=>f.silT>0, burning:f=>f.dotT>0, dodging:f=>f.dodgeT>0 };
-  const MG={ power:v=>v.power, haste:v=>v.haste, ram:v=>v.ram, taken:v=>v.f.takeMul, crit:v=>v.f.critChance, player:v=>!!v.f.player };
+    summon:f=>!!f.isSummon, mine:f=>f.owner===VM.f, clone:f=>f!==VM.f && !!f.sk.vm && f.sk.vm.fam===VM.fam, name:f=>f.c.name, enemy:f=>f.team!==VM.f.team, stunned:f=>f.stunT>0, slowed:f=>f.slowT>0, silenced:f=>f.silT>0, burning:f=>f.dotT>0, dodging:f=>f.dodgeT>0, boosted:f=>f.boT>0,
+    data:f=>{ let o=VM.data.get(f); if(!o){ o=Object.create(null); VM.data.set(f,o); } return o; } };       // 记在某个角色身上的小本子（叠了几层之类），每份代码各记各的
+  const MG={ power:v=>v.power, haste:v=>v.haste, ram:v=>v.ram, taken:v=>v.f.takeMul, crit:v=>v.f.critChance, player:v=>!!v.f.player, size:v=>v.f.r/v.r0, gen:v=>v.gen };
   const MS={ power:(v,x)=>{ v.power=n(x,0,8,1); v.f.dmgMult=v.power; }, haste:(v,x)=>{ v.haste=n(x,0,3,1); v.f.speed=v.speed0*v.haste; }, ram:(v,x)=>{ v.ram=n(x,0,6,1); v.f.contact=v.f.baseContact*v.ram; },
-    taken:(v,x)=>{ v.f.takeMul=n(x,0.2,3,1); }, crit:(v,x)=>{ v.f.critChance=n(x,0,1.5,0.15); } };
+    taken:(v,x)=>{ v.f.takeMul=n(x,0.2,3,1); }, crit:(v,x)=>{ v.f.critChance=n(x,0,1.5,0.15); }, size:(v,x)=>{ v.f.r=v.r0*n(x,0.6,1.8,1); confine(v.f); } };
   const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
   function unitGet(u,k){ if(own(UG,k)) return UG[k](u.f); if(own(MG,k)){ if(u.f!==VM.f) throw new Err(VM.line,'.'+k+' 只有自己（me）有','.'+k+' only exists on me'); return MG[k](VM); } throw new Err(VM.line,'角色没有 .'+k,'Units have no .'+k); }
   function unitSet(u,k,v){ if(u.f===VM.f && own(MS,k)){ MS[k](VM,v); return; }
-    throw new Err(VM.line, own(UG,k) ? '.'+k+' 不能直接改，用 hit / heal / moveTo 这些功能' : '角色没有 .'+k+' 可以改', own(UG,k) ? '.'+k+' cannot be set directly; use hit / heal / moveTo and so on' : 'There is no settable .'+k); }
+    throw new Err(VM.line, own(UG,k) ? '.'+k+' 不能直接改，用 hit / heal / boost / grow / moveTo 这些功能' : '角色没有 .'+k+' 可以改', own(UG,k) ? '.'+k+' cannot be set directly; use hit / heal / boost / grow / moveTo and so on' : 'There is no settable .'+k); }
   const U=(u,must)=>{ if(u instanceof Unit) return u.f; if(must===0) return null; throw new Err(VM.line,'这里要给一个角色（比如 me 或 nearest() 的结果），先判断有没有目标','A unit is needed here (me, or what nearest() returned); check that there is a target first'); };
   const COL=(c,d)=> typeof c==='string' && /^#[0-9a-fA-F]{6}$/.test(c) ? c : d;
   const rgb=h=>parseInt(h.slice(1,3),16)+','+parseInt(h.slice(3,5),16)+','+parseInt(h.slice(5,7),16);
 
   /* ---------------- 代码里能用的功能 ---------------- */
-  const VARS={ me:()=>wrap(VM.f), time:()=>VM.time, W:()=>W, H:()=>H };
+  const VARS={ me:()=>wrap(VM.f), shared:()=>VM.fam.data, time:()=>VM.time, W:()=>W, H:()=>H };
   const DMG=v=>n(v,0,300,0)*VM.power*(VM.f.c.atkMul||1);
   const foes=()=>VM.f.enemies();
   const afterHit=(e)=>{ if(e.hp<=0 && !e._scd){ e._scd=true; VM.ev.push(['kill',wrap(e)]); } };
@@ -207,10 +211,16 @@ const SCRIPT=(function(){
   const addFx=o=>{ if(headless) return; o.born=battleT; FXS.push(o); if(FXS.length>80) FXS.shift(); };
   const best=(list,key)=>{ let b=null,v=1e18; for(const e of list){ const k=key(e); if(k<v){ v=k; b=e; } } return wrap(b); };
   const d2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  // 血量上限的边界：不管怎么涨怎么削，都离开局时不太远，不会出现 1 滴血或者几万血
+  const cap0=f=> f.mh0===undefined ? (f.mh0=f.maxHp) : f.mh0;
+  const addMax=(f,x)=>{ const b=cap0(f), me=f===VM.f, lo=Math.min(f.maxHp, Math.max(Math.min(20,b), b*(me?0.3:0.4))), hi=Math.max(f.maxHp, Math.min(1500, b*(me?4:2)));
+    const m=Math.max(lo,Math.min(hi,f.maxHp+x)), d=m-f.maxHp; f.maxHp=m; f.hp=Math.min(m, d>0 && f.hp>0 ? f.hp+d : f.hp); };
+  const kin=()=>fighters.concat(pendingSpawns).filter(u=>u.sk.vm && u.sk.vm.fam===VM.fam && u.alive());
+  const mineOnly=(u,what)=>{ if(u===VM.f || u.owner===VM.f) return u; throw new Err(VM.line,what+' 只能指挥自己和自己召唤的','You can only '+what+' yourself and your own summons'); };
   const API={
     // 找人
-    nearest:{c:6,both:1,f:()=>best(foes(),e=>d2(e,VM.f))}, weakest:{c:6,both:1,f:()=>best(foes(),e=>e.hp)}, farthest:{c:6,both:1,f:()=>best(foes(),e=>-d2(e,VM.f))},
-    enemies:{c:8,both:1,f:(r)=>foes().filter(e=>r===undefined || d2(e,VM.f)<n(r,0,2000,0)+e.r).map(wrap)}, allies:{c:8,both:1,f:()=>fighters.filter(e=>e.alive() && e.team===VM.f.team && e!==VM.f).map(wrap)},
+    nearest:{c:6,both:1,f:(p)=>{ const o=p===undefined||p===null?VM.f:P(p); return best(foes(),e=>d2(e,o)); }}, weakest:{c:6,both:1,f:()=>best(foes(),e=>e.hp)}, farthest:{c:6,both:1,f:()=>best(foes(),e=>-d2(e,VM.f))},
+    enemies:{c:8,both:1,f:(r,p)=>{ const o=p===undefined||p===null?VM.f:P(p); return foes().filter(e=>r===undefined || d2(e,o)<n(r,0,2000,0)+e.r).map(wrap); }}, allies:{c:8,both:1,f:()=>fighters.filter(e=>e.alive() && e.team===VM.f.team && e!==VM.f).map(wrap)}, clones:{c:8,both:1,f:()=>kin().filter(u=>u!==VM.f).map(wrap)}, summons:{c:8,both:1,f:()=>fighters.concat(pendingSpawns).filter(u=>u.owner===VM.f && u.alive()).map(wrap)},
     dist:{both:1,f:(a,b)=>d2(P(a),P(b))}, angle:{both:1,f:(a,b)=>{ const p=P(a),q=P(b); return Math.atan2(q.y-p.y,q.x-p.x); }},
     // 出手时机
     cast:{f:s=>{ VM.castMax=n(s,0.1,60,1); if(VM.castT>0 || !okCast(VM.f)) return false; if(VM.f.player) VM.f.castQueued=false; VM.castT=VM.castMax; return true; }},
@@ -227,20 +237,28 @@ const SCRIPT=(function(){
     silence:{f:(u,s)=>{ const e=U(u); if(!e.c.unstoppable) e.silT=Math.max(e.silT,n(s,0,3,0)); }}, confuse:{f:(u,s)=>{ const e=U(u); if(!e.c.unstoppable) e.confT=Math.max(e.confT||0,n(s,0,3,0)); }},
     push:{f:(u,a,d,s)=>{ const e=U(u); if(!e.c.unstoppable || e===VM.f) knockback(e,n(a,-1e4,1e4,0),n(d,-400,400,0),n(s,0.05,1.5,0.2)); }},
     pull:{f:(u,x,y,sp,dt)=>{ const e=U(u); if(e.c.unstoppable) return; x=n(x,0,W,e.x); y=n(y,0,H,e.y); const d=Math.hypot(x-e.x,y-e.y), m=Math.min(d,n(sp,0,600,0)*n(dt,0,0.1,0)); if(d>0.01){ e.x+=(x-e.x)/d*m; e.y+=(y-e.y)/d*m; confine(e); } }},
+    // 临时增减益：谁都能给，敌人自己队友都行。同一个人身上只留最新的一份
+    boost:{c:5,f:(u,o,s)=>{ const e=U(u); o=isObj(o)?o:{}; let v=n(o.speed,0.3,2,1); if(e.c.unstoppable && e.team!==VM.f.team) v=Math.max(1,v); e.boS=v; e.boP=n(o.power,0.4,2,1); e.boK=n(o.taken,0.5,2,1); e.boT=n(s,0,10,3); }},
     // 自己和队友
-    heal:{f:(u,v)=>{ const e=U(u); if(e.team!==VM.f.team || (e.hp<=0 && e!==VM.f)) return; if(e.hp<=0){ if(!VM.dying || VM.lives>=3) return; VM.lives++; e.hp=0; } e.hp=Math.min(e.maxHp,e.hp+n(v,0,400,0)); }},
+    heal:{f:(u,v)=>{ const e=U(u); if(e.team!==VM.f.team || (e.hp<=0 && e!==VM.f)) return; if(e.hp<=0){ if(!VM.dying || VM.fam.lives>=3) return; VM.fam.lives++; e.hp=0; } e.hp=Math.min(e.maxHp,e.hp+n(v,0,400,0)); }},
     shield:{f:(u,v)=>{ const e=U(u); if(e.team!==VM.f.team) return; const x=n(v,0,300,0); e.maxShield=Math.max(e.maxShield,x); e.shield=Math.max(e.shield,x); }},
-    grow:{f:v=>{ const f=VM.f, x=Math.min(n(v,-200,200,0), 1500-f.maxHp); f.maxHp=Math.max(10,f.maxHp+x); f.hp=Math.min(f.maxHp, x>0 && f.hp>0 ? f.hp+x : f.hp); }},
+    grow:{f:(v,u)=>{ const f=u===undefined||u===null?VM.f:U(u); if(f.hp<=0) return; const x=n(v,-200,200,0); if(f.team!==VM.f.team && x>0) return; addMax(f,x); }},
     pay:{f:v=>{ const f=VM.f; f.hp=Math.max(1,f.hp-n(v,0,400,0)); }}, dodge:{f:s=>{ VM.f.dodgeT=Math.max(VM.f.dodgeT,n(s,0,2,0)); }}, cleanse:{f:()=>{ const f=VM.f; f.slowT=f.dotT=f.silT=f.confT=0; f.dot=0; }},
     // 移动
-    moveTo:{f:(x,y)=>{ const f=VM.f; f.x=n(x,f.r,W-f.r,f.x); f.y=n(y,f.r,H-f.r,f.y); confine(f); resolveObstacles(f); }}, dash:{f:(a,d,s)=>{ knockback(VM.f,n(a,-1e4,1e4,0),n(d,0,900,0),n(s,0.05,1.5,0.2)); }},
-    walk:{f:a=>{ VM.go=a===null||a===undefined?null:n(a,-1e4,1e4,0); }},
+    moveTo:{f:(x,y,u)=>{ const f=u===undefined||u===null?VM.f:U(u); if(f!==VM.f && f.c.unstoppable) return; f.x=n(x,f.r,W-f.r,f.x); f.y=n(y,f.r,H-f.r,f.y); confine(f); resolveObstacles(f); }}, dash:{f:(a,d,s)=>{ knockback(VM.f,n(a,-1e4,1e4,0),n(d,0,900,0),n(s,0.05,1.5,0.2)); }},
+    walk:{f:(a,u)=>{ const f=u===undefined||u===null?VM.f:mineOnly(U(u),L('walk','move')), v=a===null||a===undefined?null:n(a,-1e4,1e4,0); if(f===VM.f) VM.go=v; else f.go=v===null?undefined:v; }},
     // 召唤和飞行物
-    shoot:{c:10,f:(to,o)=>{ const f=VM.f; if(VM.shots.length>=60) return; o=isObj(o)?o:{}; let a; if(to instanceof Unit) a=Math.atan2(to.f.y-f.y,to.f.x-f.x); else a=n(to,-1e4,1e4,0); const sp=n(o.speed,40,1200,380);
+    shoot:{c:10,f:(to,o)=>{ const f=VM.f; if(VM.shots.length>=60) return; o=isObj(o)?o:{}; let a; if(to instanceof Unit) a=Math.atan2(to.f.y-n(o.y,0,H,f.y),to.f.x-n(o.x,0,W,f.x)); else a=n(to,-1e4,1e4,0); const sp=n(o.speed,40,1200,380);
       VM.shots.push({x:n(o.x,0,W,f.x),y:n(o.y,0,H,f.y),a,sp,v:DMG(o.dmg===undefined?10:o.dmg),r:n(o.size,2,40,5),t:n(o.life,0.05,8,2.5),h:n(o.homing,0,12,0),pierce:o.pierce===true,wall:o.ghost===true,col:COL(o.color,f.c.color||'#ffffff'),tag:typeof o.tag==='string'?o.tag:'',seen:[]}); }},
     summon:{c:20,f:o=>{ const f=VM.f; o=isObj(o)?o:{}; if(fighters.concat(pendingSpawns).filter(u=>u.owner===f && u.alive()).length>=n(o.max,1,8,3)) return false; const T=(v,list,d)=>list.includes(v)?v:d, nmS=(typeof o.name==='string' && o.name.replace(/[<>&"'`\\\u0000-\u001f]/g,'').slice(0,10)) || L('召唤物','Summon');
       const c={id:'sc_unit', name:nmS, src:'', size:T(o.size,['小','中','大'],'小'), hpRaw:n(o.hp,1,300,50), speed:T(o.speed,['慢','中','快'],'中'), contactRaw:n(o.dmg,0,60,6)*(f.c.atkMul||1), color:COL(o.color,f.c.color), emblem:EMBLEMS[o.emblem]&&own(EMBLEMS,o.emblem)?o.emblem:'dot', skill:{type:'none'}, desc:'', i18n:{name:nmS,src:'',desc:''}};
-      if(o.still===true) c.speedMul=0.0001; const m=new Fighter(c,f.team,n(o.x,20,W-20,f.x+Math.random()*50-25),n(o.y,20,H-20,f.y+Math.random()*50-25)); m.isSummon=true; m.summonLife=n(o.life,0.5,30,8); m.owner=f; spawnUnit(m); return true; }},
+      if(o.still===true) c.speedMul=0.0001; const m=new Fighter(c,f.team,n(o.x,20,W-20,f.x+Math.random()*50-25),n(o.y,20,H-20,f.y+Math.random()*50-25)); m.isSummon=true; m.summonLife=n(o.life,0.5,30,8); m.owner=f; spawnUnit(m); if(o.think instanceof Fn) VM.think.set(m,o.think); return wrap(m); }},
+    // 分身：分走自己一部分血，跑同一份代码。血量守恒（两边的血和上限加起来等于原来的），全部倒下才算输
+    split:{c:120,f:o=>{ const f=VM.f; o=isObj(o)?o:{}; const all=kin(), k=n(o.hp,0.1,0.9,0.5); if(f.hp<=0 || all.length>=n(o.max,2,8,4) || VM.fam.n>=40 || fighters.length+pendingSpawns.length>=90 || Math.min(f.hp*k,f.hp*(1-k))<4) return null;
+      const g=o.angle===undefined ? Math.random()*6.2832 : n(o.angle,-1e4,1e4,0), d=n(o.dist,0,200,f.r*2), u=new Fighter(f.c,f.team,Math.max(f.r,Math.min(W-f.r,f.x+Math.cos(g)*d)),Math.max(f.r,Math.min(H-f.r,f.y+Math.sin(g)*d))), b=cap0(f);
+      u.maxHp=f.maxHp*k; u.hp=f.hp*k; u.mh0=b*k; f.maxHp*=1-k; f.hp*=1-k; f.mh0=b*(1-k); u.shield=u.maxShield=0; u.revives=99;            // 整个人复活过的次数不能靠分身刷
+      for(const q of ['speed','dmgMult','contact','baseContact','critChance','critMult','takeMul','r','ud','tb','sap','realm','boT','boS','boP','boK']) u[q]=f[q];
+      u.vx=Math.cos(g)*f.speed; u.vy=Math.sin(g)*f.speed; VM.fam.n++; confine(u); resolveObstacles(u); u.sk.vm=twin(VM,u); spawnUnit(u); return wrap(u); }},
     // 时光倒流：整个战场（或指定的一个）回到 s 秒前。自己代码里的变量和成长不倒流，不然会一直倒下去
     rewind:{c:200,f:(s,u)=>{ const o=u===undefined||u===null?null:U(u), h=worldAt(n(s,0.2,5,2),VM.from); if(!h) return false; worldRestore(h,VM.f,o); if(!o) VM.shots=[]; VM.from=battleT; return true; }},
     // 特效：出手那一下的画面，自己会消失
@@ -253,10 +271,12 @@ const SCRIPT=(function(){
     poly:{draw:1,c:12,f:(pts,col,al)=>{ if(!Array.isArray(pts)||pts.length<3) return; const c=CT; c.globalAlpha=n(al,0,1,1); c.fillStyle=COL(col,'#ffffff'); c.beginPath(); pts.slice(0,60).forEach((p,i)=>{ if(Array.isArray(p)) c[i?'lineTo':'moveTo'](n(p[0],-999,9999,0),n(p[1],-999,9999,0)); }); c.closePath(); c.fill(); }},
     bolt:{draw:1,c:12,f:(x1,y1,x2,y2,col,al)=>{ FX.bolt(CT,n(x1,-999,9999,0),n(y1,-999,9999,0),n(x2,-999,9999,0),n(y2,-999,9999,0),rgb(COL(col,'#aaddff')),n(al,0,1,1),1,2.4); }},
     sword:{draw:1,c:8,f:(x,y,a,len,col,al)=>{ FX.sword(CT,n(x,-999,9999,0),n(y,-999,9999,0),n(a,-1e4,1e4,0),n(len,4,300,40),rgb(COL(col,'#ddeeff')),n(al,0,1,1)); }},
+    text:{draw:1,c:8,f:(x,y,s,col,size,al)=>{ const c=CT; c.globalAlpha=n(al,0,1,1); c.fillStyle=COL(col,'#ffffff'); c.font='bold '+n(size,8,40,13)+'px sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(typeof s==='number'?String(Math.round(s*100)/100):String(typeof s==='string'?s:'').slice(0,16),n(x,-999,9999,0),n(y,-999,9999,0)); }},
     star:{draw:1,c:8,f:(x,y,r,col,rot,al)=>{ FX.star(CT,n(x,-999,9999,0),n(y,-999,9999,0),n(r,1,200,10),rgb(COL(col,'#ffffff')),n(al,0,1,1),n(rot,-1e4,1e4,0),5); }}
   };
   const P=v=>{ if(v instanceof Unit) return v.f; if(isObj(v) || Array.isArray(v)) return {x:n(Array.isArray(v)?v[0]:v.x,-9999,9999,0), y:n(Array.isArray(v)?v[1]:v.y,-9999,9999,0)}; return U(v); };
-  const HOOKS=['start','tick','hurt','kill','ram','land','die','draw'];
+  const LATER=new Set(['shared','clones','summons','boost','split','text','born','lost']);
+  const HOOKS=['start','tick','hurt','kill','ram','land','die','born','lost','draw'];
 
   /* ---------------- 特效（fx） ---------------- */
   let FXS=[], CT=null;
@@ -278,10 +298,18 @@ const SCRIPT=(function(){
     vm.deep=0; if(mode===1) vm.fresh=new Set(); try{ return fn(); } catch(e){ if(!(e instanceof Err)){ const x=new Err(vm.line,'出错了：'+e.message,'Failed: '+e.message); e=x; } lastErr=say(e); if(mode===1) vm.derr=lastErr; else vm.err=lastErr; } finally { VM=v0; MODE=m0; } }
   function hook(vm,name,args,mode){ const i=vm.prog.hooks[name]; if(i===undefined || vm.err || (mode===1 && vm.derr)) return; enter(vm,mode||0,()=>call(vm.r.v[i],args||[])); }
   function boot0(f,s){
-    const prog=compile(s.code), vm=f.sk.vm={ f, prog, r:{v:new Array(prog.size),up:null}, ops:0, at:-1, derr:null, deep:0, line:1, err:null, time:0, castT:0, castMax:0, cds:{}, shots:[], ev:[], go:null, power:1, haste:1, ram:1, speed0:f.speed, lives:0, dying:false, dead:false, from:0 };
-    Object.setPrototypeOf(vm,VMbox.prototype);
+    const prog=compile(s.code), vm=f.sk.vm={ f, prog, r:{v:new Array(prog.size),up:null}, ops:0, at:-1, derr:null, deep:0, line:1, err:null, time:0, castT:0, castMax:0, cds:{}, shots:[], ev:[], go:null, power:1, haste:1, ram:1, speed0:f.speed, r0:f.r, gen:0, fam:{n:1, lives:0, data:Object.create(null)}, data:new Map(), think:new Map(), gone:new Set(), dying:false, dead:false, from:0 };
+    Object.setPrototypeOf(vm,VMbox.prototype); if(prog.used.has('split') && prog.used.has('rewind')) vm.err=L('split 和 rewind 不能放在同一个角色里','split and rewind cannot be used by the same hero'); if(vm.err){ lastErr=vm.err; return vm; }
     enter(vm,0,()=>prog.init(vm.r)); hook(vm,'start'); return vm; }
   const clone=(v,seen)=>{ if(Array.isArray(v)){ if(seen.has(v)) return seen.get(v); const o=[]; seen.set(v,o); for(const x of v) o.push(clone(x,seen)); return o; } if(isObj(v)){ if(seen.has(v)) return seen.get(v); const o=Object.create(null); seen.set(v,o); for(const k in v) o[k]=clone(v[k],seen); return o; } return v; };
+  // 分身的那份代码：变量照抄一份（各改各的），函数换成分身自己的，不然分身会改到本体的变量
+  function twin(a,u){ const vm=Object.assign(Object.create(VMbox.prototype), a, { f:u, r:{v:new Array(a.prog.size),up:null}, ops:0, at:-1, derr:null, deep:0, cds:Object.assign({},a.cds), shots:[], ev:[], go:null, gen:a.gen+1, think:new Map(), gone:new Set(a.gone), dying:false, dead:false });
+    enter(vm,0,()=>a.prog.init(vm.r)); const seen=new Map([[a.r,vm.r]]), me=wrap(a.f), it=wrap(u);
+    const frame=r=>{ if(!r) return r; if(seen.has(r)) return seen.get(r); const o={v:[],up:null,ret:undefined}; seen.set(r,o); o.up=frame(r.up); o.v=r.v.map(copy); return o; };
+    const copy=v=>{ if(v===me) return it; if(v===null || typeof v!=='object' || v instanceof Unit) return v; if(seen.has(v)) return seen.get(v);
+      if(v===a.fam.data) return v; if(v instanceof Fn){ const o=new Fn(v.n,v.size,v.body,null,v.name); seen.set(v,o); o.up=frame(v.up); return o; }
+      if(Array.isArray(v)){ const o=[]; seen.set(v,o); for(const x of v) o.push(copy(x)); return o; } const o=Object.create(null); seen.set(v,o); for(const k in v) o[k]=copy(v[k]); return o; };
+    for(let i=0;i<a.r.v.length;i++) vm.r.v[i]=copy(a.r.v[i]); vm.data=new Map([...a.data].map(([f,o])=>[f===a.f?u:f,copy(o)])); vm.ev.push(['born',me]); return vm; }
   const events=vm=>{ const q=vm.ev; if(!q.length) return; vm.ev=[]; for(const e of q.slice(0,20)) hook(vm,e[0],e.slice(1)); };
   registerSkill('script',{
     ai:'chase',
@@ -294,16 +322,18 @@ const SCRIPT=(function(){
       for(const b of vm.shots){ if(b.h>0){ const tg=f.nearestEnemy(); if(tg){ let d=Math.atan2(tg.y-b.y,tg.x-b.x)-b.a; while(d>Math.PI) d-=2*Math.PI; while(d<-Math.PI) d+=2*Math.PI; b.a+=Math.max(-b.h*dt,Math.min(b.h*dt,d)); } }
         b.x+=Math.cos(b.a)*b.sp*dt; b.y+=Math.sin(b.a)*b.sp*dt; b.t-=dt; if(b.t<=0 || outOfArena(b.x,b.y) || (!b.wall && obstacleAt(b.x,b.y,Math.min(b.r,6)))){ b.dead=true; hook(vm,'land',[null,b.x,b.y,b.tag]); continue; }
         for(const e of f.enemies()){ if(b.seen.includes(e) || Math.hypot(e.x-b.x,e.y-b.y)>=e.r+b.r) continue; b.seen.push(e); enter(vm,0,()=>single(e,b.v)); hook(vm,'land',[wrap(e),b.x,b.y,b.tag]); if(!b.pierce){ b.dead=true; break; } } }
-      if(vm.shots.length) vm.shots=vm.shots.filter(b=>!b.dead); },
+      if(vm.shots.length) vm.shots=vm.shots.filter(b=>!b.dead);
+      for(const [u,fn] of vm.think){ if(!u.alive()){ u.go=undefined; continue; } if(u.team!==f.team || u.stunT>0 || vm.err || !fighters.includes(u)) continue; u.go=undefined; enter(vm,0,()=>call(fn,[wrap(u),dt])); }
+      if(vm.prog.hooks.lost!==undefined) for(const u of fighters){ if(u.owner!==f && !(u!==f && u.sk.vm && u.sk.vm.fam===vm.fam)) continue; if(u.alive()) vm.gone.delete(u); else if(!vm.gone.has(u)){ vm.gone.add(u); if(vm.ev.length<20) vm.ev.push(['lost',wrap(u)]); } } },
     draw(f,ctx){ const vm=f.sk.vm; if(!vm || vm.err || vm.prog.hooks.draw===undefined) return; CT=ctx; ctx.save(); hook(vm,'draw',[],1); ctx.restore(); },
     drawOver(f,ctx){ const vm=f.sk.vm; if(!vm) return; if(vm.err||vm.derr){ ctx.save(); ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillStyle='#ff6b7a'; ctx.fillText(L('代码出错 · ','Code error · ')+(vm.err||vm.derr).slice(0,40), Math.max(130,Math.min(W-130,f.x)), f.y+f.r+16); ctx.restore(); if(vm.err) return; } ctx.save(); for(const b of vm.shots){ const c=Math.cos(b.a), q=Math.sin(b.a), l=Math.min(26,b.sp*0.05)+b.r; ctx.globalAlpha=0.4; ctx.strokeStyle=b.col; ctx.lineWidth=b.r*1.3; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(b.x-c*l,b.y-q*l); ctx.lineTo(b.x,b.y); ctx.stroke(); ctx.globalAlpha=1; ctx.fillStyle=b.col; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,6.2832); ctx.fill(); ctx.globalAlpha=0.8; ctx.fillStyle='#ffffff'; ctx.beginPath(); ctx.arc(b.x,b.y,b.r*0.45,0,6.2832); ctx.fill(); }
       ctx.restore(); },
     // 方源的春秋蝉：代码里的变量也跟着倒流
-    snapRew(u){ const v=u.sk.vm; return v ? { r:clone(v.r.v,new Map()), c:Object.assign({},v.cds), t:v.castT, p:v.power, h:v.haste, m:v.ram, time:v.time, s:v.shots.map(b=>Object.assign({},b,{seen:b.seen.slice()})) } : null; },
-    restRew(u,k){ const v=u.sk.vm; if(!v||!k) return; v.r.v=clone(k.r,new Map()); v.cds=Object.assign({},k.c); v.castT=k.t; v.power=k.p; v.haste=k.h; v.ram=k.m; v.time=k.time; v.shots=k.s.map(b=>Object.assign({},b,{seen:b.seen.slice()})); v.ev=[]; } });
+    snapRew(u){ const v=u.sk.vm; return v ? { r:clone(v.r.v,new Map()), c:Object.assign({},v.cds), t:v.castT, p:v.power, h:v.haste, m:v.ram, time:v.time, d:new Map([...v.data].map(([f,o])=>[f,clone(o,new Map())])), sh:clone(v.fam.data,new Map()), s:v.shots.map(b=>Object.assign({},b,{seen:b.seen.slice()})) } : null; },
+    restRew(u,k){ const v=u.sk.vm; if(!v||!k) return; v.r.v=clone(k.r,new Map()); v.cds=Object.assign({},k.c); v.castT=k.t; v.power=k.p; v.haste=k.h; v.ram=k.m; v.time=k.time; v.data=new Map([...k.d].map(([f,o])=>[f,clone(o,new Map())])); { const o=v.fam.data, q=clone(k.sh,new Map()); for(const x in o) delete o[x]; for(const x in q) o[x]=q[x]; } v.shots=k.s.map(b=>Object.assign({},b,{seen:b.seen.slice()})); v.ev=[]; } });
 
   /* 引擎里的几个接口（js/engine.js 调） */
-  const onHurt=(f,amt)=>{ const v=f.sk.vm; if(v && v.prog.hooks.hurt!==undefined && v.ev.length<20) v.ev.push(['hurt',amt]); };
+  const onHurt=(f,amt,by)=>{ const v=f.sk.vm; if(v && v.prog.hooks.hurt!==undefined && v.ev.length<20) v.ev.push(['hurt',amt,by?wrap(by):null]); };
   const onRam=(atk,f)=>{ const v=atk.sk.vm; if(!v) return; if(v.prog.hooks.ram!==undefined && v.ev.length<20) v.ev.push(['ram',wrap(f)]); if(f.hp<=0 && !f._scd){ f._scd=true; v.ev.push(['kill',wrap(f)]); } };
   // 倒下的那一刻（在判胜负之前）：可以炸一下，也可以 heal(me) 把自己救回来（最多 3 次）
   const onDie=f=>{ const v=f.sk.vm; if(!v || v.dead) return; v.dead=true; v.dying=true; hook(v,'die'); v.dying=false; };
@@ -369,25 +399,30 @@ range 用 ai:'kite' 时想保持的距离（80 到 260）
 可选：revive:true 倒下后复活一次；unstoppable:true 不吃控制；dodge 0 到 0.25；resist 减伤 0 到 0.4；regen 每秒回血比例 0 到 0.02；crit 暴击率 0.15 到 0.5
 
 【游戏会自动调用的函数】（只写需要的）
-start() 开场　tick(dt) 每一步　hurt(amount) 自己挨打后　kill(who) 打死人后　ram(who) 撞到敌人后　land(who, x, y, tag) 自己的飞行物打中人（who）或者消失（who 是 null）　die() 自己倒下的瞬间（在里面 heal(me, 数值) 可以救回来，最多 3 次）　draw() 画自己的装饰，每一帧都调用
+start() 开场　tick(dt) 每一步　hurt(amount, who) 自己挨打后，who 是谁打的（范围伤害是 null）　kill(who) 打死人后　ram(who) 撞到敌人后　land(who, x, y, tag) 自己的飞行物打中人（who）或者消失（who 是 null）　born(parent) 自己是刚分出来的分身　lost(who) 自己的分身或召唤物没了　die() 自己倒下的瞬间（在里面 heal(me, 数值) 可以救回来，最多 3 次）　draw() 画自己的装饰，每一帧都调用
 
 【能读的】
 me 自己、time 开场到现在的秒数、W H 场地宽高
-角色（me 和别人）都有：x y vx vy r hp maxHp shield speed facing alive summon mine(是不是我召唤的) stunned slowed silenced burning dodging
-只有 me 能改：me.power 伤害倍率、me.haste 速度倍率、me.ram 撞击倍率、me.taken 受伤倍率、me.crit 暴击率（都是 1 为原样，crit 除外）
+角色（me 和别人）都有：x y vx vy r hp maxHp shield speed facing alive name summon mine(是不是我召唤的) clone(是不是我的分身) stunned slowed silenced burning dodging boosted
+谁身上都能记东西：e.data.层数 = (e.data.层数 || 0) + 1，只有自己的代码看得到
+shared 是一个对象，本体和所有分身共用，比如 shared.total = (shared.total || 0) + amount
+别人的速度、伤害、血量上限不能直接赋值，用下面的 boost 和 grow
+只有 me 能改：me.power 伤害倍率、me.haste 速度倍率、me.ram 撞击倍率、me.taken 受伤倍率、me.crit 暴击率、me.size 体型倍率 0.6 到 1.8（都是 1 为原样，crit 除外）；me.gen 是第几代分身（本体 0，只读）
 
 【功能】
-找人：nearest() weakest() farthest() 返回一个敌人或 null；enemies(半径) 列表，不写半径就是全部；allies() 队友；dist(a, b)；angle(a, b)
+找人：nearest() weakest() farthest() 返回一个敌人或 null；nearest(谁或[x, y]) 离那里最近的敌人；enemies(半径, 以谁为中心) 列表，不写半径就是全部，不写中心就是自己；allies() 队友；clones() 自己其它的分身；summons() 自己的召唤物；dist(a, b)；angle(a, b)
 时机：cast(秒) 主动技能，冷却好了返回 true 并重新计时（玩家操控时要按技能键才会 true，所以主要技能用它，并且把距离判断写在它前面）；cd('名字', 秒) 其它独立的计时，好了返回 true 并重新计时；rand(a, b)；chance(概率)
 伤害：hit(谁, 伤害) 单体，可能被闪避，打中返回 true；area(x, y, 半径, 伤害) 范围，返回被波及的人；line(x1, y1, x2, y2, 宽, 伤害) 直线，返回被波及的人；burn(谁, 每秒伤害, 秒)。伤害参考：每秒一次的普攻大约 ${M.dmg['中']}，几秒一次的大招 30 到 60。每一步都打的持续伤害要乘 dt
 控制：slow(谁, 速度倍率, 秒) stun(谁, 秒) silence(谁, 秒) confuse(谁, 秒) push(谁, 角度, 距离, 用时) pull(谁, x, y, 速度, dt)
-自己和队友：heal(谁, 数值) shield(谁, 数值) grow(数值) 加血量上限  pay(数值) 扣自己的血（不会扣死） dodge(秒) 躲单体攻击  cleanse() 清掉负面状态
-移动：moveTo(x, y) 瞬移  dash(角度, 距离, 用时) 冲刺  walk(角度) 这一步往哪走（每一步都要写，不写就按 ai 走）
+临时增减益（敌人、队友、自己都能给）：boost(谁, {speed: 0.3 到 2, power: 伤害 0.4 到 2, taken: 受伤 0.5 到 2}, 秒数最多 10)，不写的就是不变，同一个人身上只留最新的一份
+自己和队友：heal(谁, 数值) shield(谁, 数值) grow(数值) 加自己的血量上限，grow(数值, 谁) 改别人的：队友能加能减，敌人只能减（负数）。上限有边界：自己是开局的 0.3 到 4 倍，别人 0.4 到 2 倍  pay(数值) 扣自己的血（不会扣死） dodge(秒) 躲单体攻击  cleanse() 清掉负面状态
+移动：moveTo(x, y) 瞬移，moveTo(x, y, 谁) 把别人挪过去  dash(角度, 距离, 用时) 冲刺  walk(角度) 这一步往哪走（每一步都要写，不写就按 ai 走）
 飞行物：shoot(谁或角度, {dmg, speed, size, life, homing 追踪强度 0 到 12, pierce:true 穿透, ghost:true 穿墙, color, tag, x, y})
-召唤：summon({name, hp, speed:'中', size:'小', dmg 撞击伤害, life 秒, max 同时最多几个, still:true 不动, color, emblem, x, y})
+召唤：summon({name, hp, speed:'中', size:'小', dmg 撞击伤害, life 秒, max 同时最多几个, still:true 不动, color, emblem, x, y, think:(u, dt) => {...}})，返回召唤物或 false。think 是召唤物自己的脑子，每一步都跑，u 是它自己：里面用 walk(角度, u) 指挥它走，nearest(u) 找离它最近的敌人，shoot(谁, {x: u.x, y: u.y}) 从它那里开火
+分身：split({hp: 分走多少血 0.1 到 0.9, max: 本体加分身最多几个 2 到 8, angle, dist}) 分出一个真正的自己：跑同一份代码，也能继续分，变量各记各的，全部倒下才算输。血量守恒，不会凭空变多；但每个分身都会出手，分得多就把 me.power 调低。返回分身，分不了返回 null。不能和 rewind 一起用
 时光倒流：rewind(秒) 整个战场回到几秒前（最多 5；自己的变量和成长不倒流，用过之后要重新等这么多秒），rewind(秒, 谁) 只倒一个人
 特效（写在 tick 这些函数里，自己会消失）：fx('boom', x, y, 半径, 颜色) fx('ring', x, y, 半径, 颜色) fx('bolt', x1, y1, x2, y2, 颜色) fx('beam', x1, y1, x2, y2, 颜色) fx('slash', x, y, 角度, 长度, 颜色) fx('spark', x, y, 颜色)
-画图（只能写在 draw 里；draw 里不能改变量、不能用上面的功能）：circle(x, y, 半径, 颜色, 透明度) ring(x, y, 半径, 颜色, 线宽, 透明度) arc(x, y, 半径, 起始角, 结束角, 颜色, 线宽, 透明度) stroke(x1, y1, x2, y2, 颜色, 线宽, 透明度) poly([[x, y], ...], 颜色, 透明度) bolt(x1, y1, x2, y2, 颜色, 透明度) sword(x, y, 角度, 长度, 颜色, 透明度) star(x, y, 半径, 颜色, 旋转, 透明度)
+画图（只能写在 draw 里；draw 里不能改变量、不能用上面的功能）：circle(x, y, 半径, 颜色, 透明度) ring(x, y, 半径, 颜色, 线宽, 透明度) arc(x, y, 半径, 起始角, 结束角, 颜色, 线宽, 透明度) stroke(x1, y1, x2, y2, 颜色, 线宽, 透明度) poly([[x, y], ...], 颜色, 透明度) bolt(x1, y1, x2, y2, 颜色, 透明度) sword(x, y, 角度, 长度, 颜色, 透明度) star(x, y, 半径, 颜色, 旋转, 透明度) text(x, y, '文字', 颜色, 字号, 透明度)
 
 【做得好的标准】
 - 机制要有自己的特点，看得懂、有画面：出手要有 fx，状态（攒了几层、快放大招了）要在 draw 里画出来。
@@ -417,25 +452,30 @@ range preferred distance for ai:'kite' (80 to 260)
 optional: revive:true revives once; unstoppable:true ignores control; dodge 0 to 0.25; resist 0 to 0.4; regen share of max HP per second 0 to 0.02; crit 0.15 to 0.5
 
 FUNCTIONS THE GAME CALLS (write only the ones you need)
-start() at the start; tick(dt) every step; hurt(amount) after taking damage; kill(who); ram(who) after ramming an enemy; land(who, x, y, tag) when your projectile hits (who) or vanishes (who is null); die() the moment you fall (heal(me, amount) inside it saves you, up to 3 times); draw() every frame, for your own decorations
+start() at the start; tick(dt) every step; hurt(amount, who) after taking damage (who is null for area damage); kill(who); ram(who) after ramming an enemy; land(who, x, y, tag) when your projectile hits (who) or vanishes (who is null); born(parent) when you are a freshly split clone; lost(who) when one of your clones or summons is gone; die() the moment you fall (heal(me, amount) inside it saves you, up to 3 times); draw() every frame, for your own decorations
 
 READABLE
 me, time (seconds since the start), W H (arena size)
-every unit has: x y vx vy r hp maxHp shield speed facing alive summon mine(my summon?) stunned slowed silenced burning dodging
-only me can be changed: me.power damage multiplier, me.haste speed multiplier, me.ram ram multiplier, me.taken damage taken multiplier, me.crit crit chance (1 = normal, except crit)
+every unit has: x y vx vy r hp maxHp shield speed facing alive name summon mine(my summon?) clone(my clone?) stunned slowed silenced burning dodging boosted
+you can keep notes on any unit: e.data.stacks = (e.data.stacks || 0) + 1 (only your own code sees them)
+shared is one object used by you and all your clones, e.g. shared.total = (shared.total || 0) + amount
+other units' speed, damage and max HP cannot be assigned; use boost and grow below
+only me can be changed: me.power damage multiplier, me.haste speed multiplier, me.ram ram multiplier, me.taken damage taken multiplier, me.crit crit chance, me.size body size 0.6 to 1.8 (1 = normal, except crit); me.gen clone generation (0 = the original, read only)
 
 ACTIONS
-targets: nearest() weakest() farthest() return an enemy or null; enemies(radius) a list, all of them without a radius; allies(); dist(a, b); angle(a, b)
+targets: nearest() weakest() farthest() return an enemy or null; nearest(who or [x, y]) the enemy closest to that spot; enemies(radius, centre) a list, all of them without a radius, around you without a centre; allies(); clones() your other clones; summons() your summons; dist(a, b); angle(a, b)
 timing: cast(seconds) the main skill: true when ready, then restarts (under player control it also needs the skill key, so use it for the main skill and test the distance before it); cd('name', seconds) any other timer; rand(a, b); chance(p)
 damage: hit(who, dmg) single target, can be dodged, returns true on a hit; area(x, y, radius, dmg) returns everyone caught; line(x1, y1, x2, y2, width, dmg) returns everyone caught; burn(who, dps, seconds). A once-a-second attack does about ${M.dmg['中']}; a big move every few seconds 30 to 60. Damage dealt every step must be multiplied by dt
 control: slow(who, speedMul, s) stun(who, s) silence(who, s) confuse(who, s) push(who, angle, distance, time) pull(who, x, y, speed, dt)
-self and allies: heal(who, n) shield(who, n) grow(n) raises max HP; pay(n) spends own HP (never fatal); dodge(s) avoids single-target attacks; cleanse()
-movement: moveTo(x, y) blink; dash(angle, distance, time); walk(angle) heading for this step (call it every step; otherwise ai decides)
+timed boosts (enemies, allies or yourself): boost(who, {speed: 0.3 to 2, power: damage 0.4 to 2, taken: damage taken 0.5 to 2}, seconds up to 10); anything left out stays normal, and only the newest boost on a unit counts
+self and allies: heal(who, n) shield(who, n) grow(n) raises your max HP, grow(n, who) someone else's: allies up or down, enemies down only (negative). Limits: yours 0.3 to 4 times the starting value, others 0.4 to 2 times; pay(n) spends own HP (never fatal); dodge(s) avoids single-target attacks; cleanse()
+movement: moveTo(x, y) blink, moveTo(x, y, who) relocates someone else; dash(angle, distance, time); walk(angle) heading for this step (call it every step; otherwise ai decides)
 projectiles: shoot(who or angle, {dmg, speed, size, life, homing 0 to 12, pierce:true, ghost:true through walls, color, tag, x, y})
-summons: summon({name, hp, speed:'中', size:'小', dmg ram damage, life seconds, max at once, still:true, color, emblem, x, y})
+summons: summon({name, hp, speed:'中', size:'小', dmg ram damage, life seconds, max at once, still:true, color, emblem, x, y, think:(u, dt) => {...}}) returns the summon or false. think is the summon's own brain, run every step with u as the summon: walk(angle, u) steers it, nearest(u) finds its closest enemy, shoot(who, {x: u.x, y: u.y}) fires from it
+clones: split({hp: share given away 0.1 to 0.9, max: you plus clones 2 to 8, angle, dist}) makes a real second you: same code, can split again, own variables, and you only lose when all are down. HP is conserved; every clone attacks though, so lower me.power when there are many. Returns the clone, or null when it cannot split. Cannot be combined with rewind
 time: rewind(seconds) puts the whole battlefield back (max 5; your own variables and growth stay, and it needs that many seconds of history again after each use); rewind(seconds, who) only one unit
 effects (inside tick and the like; they fade by themselves): fx('boom', x, y, radius, color) fx('ring', x, y, radius, color) fx('bolt', x1, y1, x2, y2, color) fx('beam', x1, y1, x2, y2, color) fx('slash', x, y, angle, length, color) fx('spark', x, y, color)
-drawing (only inside draw, which may not change variables or use the actions above): circle(x, y, r, color, alpha) ring(x, y, r, color, width, alpha) arc(x, y, r, from, to, color, width, alpha) stroke(x1, y1, x2, y2, color, width, alpha) poly([[x, y], ...], color, alpha) bolt(x1, y1, x2, y2, color, alpha) sword(x, y, angle, length, color, alpha) star(x, y, r, color, rotation, alpha)
+drawing (only inside draw, which may not change variables or use the actions above): circle(x, y, r, color, alpha) ring(x, y, r, color, width, alpha) arc(x, y, r, from, to, color, width, alpha) stroke(x1, y1, x2, y2, color, width, alpha) poly([[x, y], ...], color, alpha) bolt(x1, y1, x2, y2, color, alpha) sword(x, y, angle, length, color, alpha) star(x, y, r, color, rotation, alpha) text(x, y, 'words', color, size, alpha)
 
 WHAT MAKES IT GOOD
 - A mechanic of its own that reads at a glance: attacks get an fx, and states (stacks, a big move charging) are drawn in draw().
@@ -451,5 +491,5 @@ THE HERO I WANT
   // 试跑没有画面，另外拿一块看不见的画布把 draw 跑一遍，写错了也能查出来
   let PC=null;
   const probe=f=>{ const v=f.sk.vm; if(!v || v.err || v.prog.hooks.draw===undefined) return; if(!PC) PC=document.createElement('canvas').getContext('2d'); CT=PC; hook(v,'draw',[],1); };
-  return { MAXCODE, probe, compile, say, prompt, example:EX, err:()=>lastErr, clearErr:()=>{ lastErr=null; } };
+  return { VER, MAXCODE, probe, compile, say, prompt, example:EX, err:()=>lastErr, clearErr:()=>{ lastErr=null; } };
 })();

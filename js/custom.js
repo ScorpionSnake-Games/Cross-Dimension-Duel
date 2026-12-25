@@ -97,33 +97,51 @@ const CUSTOM=(function(){
     for(const s of ['L','R']) teams[s]=teams[s].filter(x=>x!==id);
   }
   const save=()=>{ try{ localStorage.setItem(KEY, JSON.stringify(defs)); }catch(e){} };
-  function refresh(){ matchupWR=null; strengthRank=null; renderFilters(); renderTeam('L'); renderTeam('R'); renderList('L'); renderList('R'); refreshStart();
+  /* mod 包：一个文件夹导进来就是一包，记着每个角色属于哪一包、哪几包关掉了。包名不写进角色定义（角色编号由内容算，不能因为放在哪一包就变） */
+  const MKEY='ctdz_mods'; let mods={of:{}, off:[]}, bulk=false;
+  const saveMods=()=>{ const has=new Set(defs.map(d=>d.id)); for(const id in mods.of) if(!has.has(id)) delete mods.of[id]; const names=new Set(Object.values(mods.of)); mods.off=mods.off.filter(x=>names.has(x)); try{ localStorage.setItem(MKEY, JSON.stringify(mods)); }catch(e){} };
+  const loadMods=()=>{ mods={of:Object.create(null), off:[]}; try{ const o=JSON.parse(localStorage.getItem(MKEY))||{}; for(const id in (o.of||{})) if(typeof o.of[id]==='string') mods.of[id]=txt(o.of[id],24); if(Array.isArray(o.off)) mods.off=o.off.filter(x=>typeof x==='string'); }catch(e){} };
+  const modOff=id=>{ const m=mods.of[id]; return !!m && mods.off.includes(m); };
+  function setMod(name, on){ mods.off=mods.off.filter(x=>x!==name); if(!on) mods.off.push(name); for(const d of defs) if(mods.of[d.id]===name){ if(on) register(d,false); else unregister(d.id); } saveMods(); refresh(); }
+  function removeMod(name){ for(const d of defs.filter(d=>mods.of[d.id]===name)){ defs=defs.filter(x=>x.id!==d.id); unregister(d.id); } saveMods(); save(); refresh(); }
+  // 导入一包。texts：[[文件名, 内容]…]。同名的包整个换成新的（文件夹里改了、删了的都跟着变），自己调过的平衡在角色没变时留着
+  const whyBad=(file,s)=>{ if(CODE_ON && /hero\s*\(/.test(s)) try{ SCRIPT.compile(fixCode(s)); }catch(e){ return file+L('（','(')+SCRIPT.say(e)+L('）',')'); } return file; };      // 代码写错的，说清楚第几行
+  function importMod(name, texts){
+    name=txt(name,24)||L('未命名包','Unnamed pack'); const old=defs.filter(d=>mods.of[d.id]===name), keep=new Set(), was=new Set(defs.map(d=>d.id)); let ok=0; const bad=[]; bulk=true;
+    try{ for(const [file,text] of texts){ const got=[]; let r=importText(text, got); ok+=r[0]; if(r[1]) bad.push(whyBad(file,text)); for(const id of got){ keep.add(id); if(!was.has(id) || mods.of[id]===name || old.some(d=>d.id===id)) mods.of[id]=name; } }
+      if(ok) for(const d of old) if(!keep.has(d.id)){ defs=defs.filter(x=>x.id!==d.id); unregister(d.id); }
+    } finally { bulk=false; } if(ok) mods.off=mods.off.filter(x=>x!==name); for(const id of keep){ const d=defs.find(x=>x.id===id); if(d) register(d,false); } saveMods(); save(); refresh(); return [ok,bad]; }
+  function refresh(){ if(bulk) return; matchupWR=null; strengthRank=null; renderFilters(); renderTeam('L'); renderTeam('R'); renderList('L'); renderList('R'); refreshStart();
     const row=document.getElementById('tourcustomrow'); if(row) row.style.display=defs.length ? '' : 'none'; }
   function load(){
     let arr=[]; try{ arr=JSON.parse(localStorage.getItem(KEY))||[]; }catch(e){}
-    defs=[]; for(const r of (Array.isArray(arr)?arr:[])){ const d=clean(r); if(d && !defs.some(x=>x.id===d.id)){ defs.push(d); register(d,false); } }
+    loadMods(); defs=[]; for(const r of (Array.isArray(arr)?arr:[])){ const d=clean(r); if(d && !defs.some(x=>x.id===d.id)){ defs.push(d); if(!modOff(d.id)) register(d,false); } }
     const cb=document.getElementById('tourcustom'); if(cb){ try{ cb.checked=localStorage.getItem(TKEY)==='1'; }catch(e){} cb.onchange=()=>{ try{ localStorage.setItem(TKEY, cb.checked?'1':'0'); }catch(e){} }; }
     refresh();
   }
   // 保存一份（新建或修改）。oldId：被它替换掉的那一份
   function upsert(raw, oldId){
     const d=clean(raw); if(!d) return null;
-    if(oldId && oldId!==d.id){ const i=defs.findIndex(x=>x.id===oldId); if(i>=0) defs.splice(i,1); const inL=teams.L.map(x=>x===oldId?d.id:x), inR=teams.R.map(x=>x===oldId?d.id:x); unregister(oldId); register(d,false); teams.L=inL; teams.R=inR; }
+    if(oldId && oldId!==d.id){ const i=defs.findIndex(x=>x.id===oldId); if(i>=0) defs.splice(i,1); if(mods.of[oldId]) mods.of[d.id]=mods.of[oldId]; const inL=teams.L.map(x=>x===oldId?d.id:x), inR=teams.R.map(x=>x===oldId?d.id:x); unregister(oldId); register(d,false); teams.L=inL; teams.R=inR; }
     else register(d,false);
     if(!defs.some(x=>x.id===d.id)) defs.push(d);
-    save(); refresh(); return d;
+    if(!bulk){ save(); saveMods(); refresh(); if(modOff(d.id)) unregister(d.id); } return d;
   }
-  function remove(id){ defs=defs.filter(x=>x.id!==id); unregister(id); save(); refresh(); }
-  function download(d){
-    const body=JSON.stringify({game:'cross-dimension-duel', kind:'hero', v:1, hero:d}, null, 2);
+  function remove(id){ defs=defs.filter(x=>x.id!==id); unregister(id); save(); saveMods(); refresh(); }
+  const download=d=>saveFile(d.name, '.hero.json', {game:'cross-dimension-duel', kind:'hero', v:1, hero:d});
+  const downloadMod=name=>saveFile(name, '.mod.json', {game:'cross-dimension-duel', kind:'mod', v:1, name, heroes:defs.filter(d=>mods.of[d.id]===name)});
+  function saveFile(name, ext, o){
+    const body=JSON.stringify(o, null, 2);
     const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([body],{type:'application/json'}));
-    a.download=d.name.replace(/[\\/:*?"<>|\s]+/g,'_')+'.hero.json'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    a.download=name.replace(/[\\/:*?"<>|\s]+/g,'_')+ext; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
   // 从文件内容导入：一个文件里可以是一个角色，也可以是一组。返回 [成功几个, 失败几个]
-  function importText(text){
-    let o=null; try{ o=JSON.parse(text); }catch(e){ return /hero\s*\(/.test(text) && upsert({code:text}) ? [1,0] : [0,1]; }      // 不是 JSON：可能直接就是一份代码
+  function importText(text, got){
+    const add=r=>{ const d=upsert(r); if(d && got) got.push(d.id); return d; };
+    let o=null; try{ o=JSON.parse(text); }catch(e){ if(!/hero\s*\(/.test(text)) return [0,1]; const c=fixCode(text), old=got && defs.find(d=>d.code===c); return add(old || {code:text}) ? [1,0] : [0,1]; }      // 不是 JSON：可能直接就是一份代码
     const list=Array.isArray(o) ? o : Array.isArray(o && o.heroes) ? o.heroes : [o && o.hero ? o.hero : o];
-    let ok=0, bad=0; for(const r of list.slice(0,50)){ if(upsert(r)) ok++; else bad++; } return [ok,bad];
+    let ok=0, bad=0; if(!got && o && o.kind==='mod' && Array.isArray(o.heroes)){ const [a,b]=importMod(o.name, [[String(o.name||''),JSON.stringify(o.heroes)]]); return [a,b.length]; }      // 打包好的一包：导进来还是一包
+    for(const r of list.slice(0,50)){ if(add(r)) ok++; else bad++; } return [ok,bad];
   }
   // 联机：这几个编号里属于自制角色的定义
   const defsFor=ids=>{ const out=[]; for(const id of new Set(ids||[])){ const c=ROSTER.find(x=>x.id===id && x.custom); if(c){ const d=defs.find(x=>x.id===id) || c._def; if(d) out.push(d); } } return out; };
@@ -307,7 +325,7 @@ const CUSTOM=(function(){
   const row=(label,...kids)=>el('div',{className:'mrow'},[el('span',{className:'mlab',text:label}),...kids]);
   const box=()=>document.getElementById('makerbox');
   let msg='';
-  function open(){ document.getElementById('makerpanel').style.display='flex'; msg=''; list(); }
+  function open(){ document.getElementById('makerpanel').style.display='flex'; dropZone(); msg=''; list(); }
   function close(){ document.getElementById('makerpanel').style.display='none'; }
 
   function list(){
@@ -316,19 +334,40 @@ const CUSTOM=(function(){
     b.appendChild(el('div',{className:'note',text:L('选一个现有角色的机制当模板，改名字、外观和数值。做好的角色存在这台设备上，可以下载成文件发给别人，也可以导入别人的文件。',
       'Pick an existing hero\'s mechanic as a template, then change the name, look and numbers. Heroes are saved on this device; download one as a file to share it, or import someone else\'s file.')}));
     if(CODE_ON) b.appendChild(el('div',{className:'note',style:'margin-top:4px',text:L('想要全新的机制：点「写代码做新机制」，可以自己写，也可以复制提示词让 AI 写，粘贴回来就能用。','For a brand new mechanic, use "Code a new mechanic": write it yourself, or copy the prompt, let an AI write it and paste the answer back.')}));
-    const file=el('input',{type:'file',accept:'.json,.js,.txt,application/json,text/plain',multiple:true,style:'display:none'});
-    file.onchange=()=>{ const fs=[...file.files]; let ok=0, bad=0, left=fs.length; if(!left) return;
-      fs.forEach(f=>{ const r=new FileReader(); r.onload=()=>{ const [a,c]=importText(String(r.result||'')); ok+=a; bad+=c; if(--left===0){ msg=L('导入 '+ok+' 个'+(bad?'，'+bad+' 个文件认不出来':''),'Imported '+ok+(bad?', '+bad+' not recognised':'')); list(); } };
-        r.onerror=()=>{ bad++; if(--left===0) list(); }; r.readAsText(f); }); };
+    const file=el('input',{type:'file',accept:'.json,.js,.txt,application/json,text/plain',multiple:true,style:'display:none'}); file.onchange=()=>take([...file.files].map(f=>[f.name,f]));
+    const dir=el('input',{type:'file',multiple:true,style:'display:none'}); dir.webkitdirectory=true; dir.onchange=()=>take([...dir.files].map(f=>[f.webkitRelativePath||f.name,f]));
+    const canDir='webkitdirectory' in dir && !matchMedia('(pointer:coarse)').matches;      // 手机上选不了文件夹
     b.appendChild(el('div',{className:'mrow'},[ el('button',{className:'primary',text:L('新建角色','New hero'),onclick:()=>edit(null)}), CODE_ON ? el('button',{className:'primary',text:L('写代码做新机制','Code a new mechanic'),onclick:()=>editCode(null)}) : null,
-      el('button',{text:L('从文件导入','Import file'),onclick:()=>file.click()}), file, el('button',{text:L('关闭','Close'),onclick:close}), el('span',{className:'note',text:msg}) ]));
+      el('button',{text:L('从文件导入','Import file'),onclick:()=>file.click()}), file, canDir ? el('button',{text:L('导入文件夹','Import folder'),onclick:()=>dir.click()}) : null, dir, el('button',{text:L('关闭','Close'),onclick:close}) ]));
+    if(canDir) b.appendChild(el('div',{className:'note',style:'margin-top:4px',text:L('文件夹也可以直接拖进来：每个文件一个角色（.js 代码或 .json），整个文件夹算一包，能一起开关。改了文件再导入一次就会更新。','You can also drop a folder here: one hero per file (.js code or .json). The folder becomes a pack you can switch on or off; import it again after editing to update it.')}));
+    b.appendChild(el('div',{className:'note',id:'mkmsg',style:'margin-top:4px',text:msg}));
     if(!defs.length) b.appendChild(el('div',{className:'note',style:'margin-top:10px',text:L('还没有自制角色。','No custom heroes yet.')}));
-    for(const d of defs){ const c=ROSTER.find(x=>x.id===d.id), t=builtin().find(x=>x.id===d.base);
-      b.appendChild(el('div',{className:'item'},[ c ? heroAvatar(c,34) : null,
+    const item=d=>{ const c=ROSTER.find(x=>x.id===d.id), t=builtin().find(x=>x.id===d.base), h=c||build(d);
+      return el('div',{className:'item',style:c?'':'opacity:.5'},[ heroAvatar(h,34),
         el('div',{style:'flex:1;min-width:0'},[ el('div',{className:'nm',text:d.name}), el('div',{className:'sub',text:(d.code ? L('代码角色','Coded hero') : L('模板：','Template: ')+(t?cName(t):d.base))+' · '+L('血量 ','HP ')+Math.round(d.hp*d.balance)}) ]),
         el('button',{text:L('编辑','Edit'),onclick:()=>d.code?editCode(d):edit(d)}), el('button',{text:L('下载','Download'),onclick:()=>download(d)}),
-        el('button',{text:L('删除','Delete'),onclick:()=>{ if(confirm(L('删除「'+d.name+'」？','Delete "'+d.name+'"?'))){ remove(d.id); msg=''; list(); } }}) ])); }
+        el('button',{text:L('删除','Delete'),onclick:()=>{ if(confirm(L('删除「'+d.name+'」？','Delete "'+d.name+'"?'))){ remove(d.id); msg=''; list(); } }}) ]); };
+    for(const d of defs) if(!mods.of[d.id]) b.appendChild(item(d));
+    for(const m of [...new Set(defs.map(d=>mods.of[d.id]).filter(Boolean))]){ const mine=defs.filter(d=>mods.of[d.id]===m), on=!mods.off.includes(m), sw=el('input',{type:'checkbox',checked:on,onchange:()=>{ setMod(m,sw.checked); msg=''; list(); }});
+      b.appendChild(el('div',{className:'mrow modhead',style:'margin-top:14px'},[ el('label',{className:'toggle',style:'flex:1;min-width:0;font-weight:700'},[sw,' '+m+L('（'+mine.length+' 个）',' ('+mine.length+')')]),
+        el('button',{text:L('整包下载','Download pack'),onclick:()=>downloadMod(m)}), el('button',{text:L('整包删除','Delete pack'),onclick:()=>{ if(confirm(L('删除「'+m+'」整包 '+mine.length+' 个角色？','Delete the pack "'+m+'" and its '+mine.length+' heroes?'))){ removeMod(m); msg=''; list(); } }}) ]));
+      for(const d of mine) b.appendChild(item(d)); }
   }
+  // 收下选中的或者拖进来的文件：[[路径, File]…]。在文件夹里的按最外层文件夹分包，单独的文件照旧一个个导入
+  async function take(files){
+    files=files.filter(([p,f])=>/\.(json|js|txt)$/i.test(p) && !/(^|\/)(\.|__MACOSX|node_modules\/)/.test(p) && !/(^|\/)(package(-lock)?|tsconfig)\.json$/i.test(p) && f.size<=400000).slice(0,200).sort((a,b)=>a[0]<b[0]?-1:1);
+    if(!files.length){ msg=L('没找到角色文件（.js 或 .json）','No hero files found (.js or .json)'); list(); return; }
+    const packs=new Map(), bad=[]; let ok=0;
+    for(const [p,f] of files){ let s=''; try{ s=await f.text(); }catch(e){ bad.push(f.name); continue; } const k=p.split('/').filter(Boolean), m=k.length>1?k[0]:'';
+      if(m && /\.(js|txt)$/i.test(p) && !/hero\s*\(/.test(s)) continue;                                  // 文件夹里的说明、工具脚本：不是角色，不算出错
+      if(!packs.has(m)) packs.set(m,[]); packs.get(m).push([k[k.length-1],s]); }
+    for(const [m,l] of packs){ if(m){ const r=importMod(m,l); ok+=r[0]; bad.push(...r[1]); } else for(const [name,s] of l){ const r=importText(s); ok+=r[0]; if(r[1]) bad.push(whyBad(name,s)); } }
+    msg=ok ? L('导入 '+ok+' 个','Imported '+ok) : L('没有导入到角色','No heroes imported'); if(bad.length) msg+=L('，这些没导进来：','; skipped: ')+bad.slice(0,5).join(L('；','; '))+(bad.length>5?'…':''); list(); }
+  // 把拖进来的文件夹整个翻一遍
+  async function dropped(dt){
+    const out=[], walk=async(e,p)=>{ if(out.length>=400) return; if(e.isFile) out.push([p+e.name, await new Promise((a,b)=>e.file(a,b))]); else if(e.isDirectory && !/^(\.|node_modules$|__MACOSX$)/.test(e.name)){ const r=e.createReader(); for(;;){ const l=await new Promise((a,b)=>r.readEntries(a,b)); if(!l.length) break; for(const x of l) await walk(x,p+e.name+'/'); } } };
+    const es=[...(dt.items||[])].map(i=>i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean), fs=[...dt.files]; try{ if(es.length) for(const e of es) await walk(e,''); else for(const f of fs) out.push([f.name,f]); }catch(e){} await take(out); }
+  function dropZone(){ const p=document.getElementById('makerpanel'); if(!p || p._drop) return; p._drop=true; p.addEventListener('dragover',e=>{ e.preventDefault(); }); p.addEventListener('drop',e=>{ e.preventDefault(); dropped(e.dataTransfer); }); }
 
   /* 代码角色的编辑页：说想法 → 复制提示词给 AI → 粘贴代码 → 检查并试跑 → 平衡 → 保存 */
   const DKEY='ctdz_code_draft';

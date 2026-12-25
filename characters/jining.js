@@ -24,9 +24,11 @@ registerSkill('orbitSwords', {
           if(f.player) f.castQueued=false;
           // 六剑齐射：以目标方向为中心扇形展开，之后各自追踪
           const base=Math.atan2(tg.y-f.y, tg.x-f.x), sp=480;
+          const near=Math.max(0.05,Math.min(0.3,(Math.hypot(tg.x-f.x,tg.y-f.y)-tg.r-6)/sp));      // 画面用：大概多久碰到，离得近就并得快
           for(let k=0;k<s.count;k++){
             const a=base + (k-(s.count-1)/2)*0.18;
-            swords.push({x:f.x,y:f.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+            const o=f.sk.ang + k*(Math.PI*2/s.count);          // 画面：从环绕的位置飞出去，再并进真正的飞行路线（命中还是按原来的路线算）
+            swords.push({x:f.x,y:f.y,ox:Math.cos(o)*s.orbitR,oy:Math.sin(o)*s.orbitR,oT:near,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
               team:f.team, dmg:dmg, life:1.8, speed:sp});
           }
           f.sk.phase='empty'; f.sk.t=s.regenTime;   // 打空，进入再生

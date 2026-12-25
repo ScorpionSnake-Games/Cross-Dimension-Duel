@@ -21,8 +21,8 @@ const FX=(function(){
   const poly=(c,pts,fill,stroke,w)=>{ c.beginPath(); pts.forEach((p,i)=> i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])); c.closePath(); if(fill){ c.fillStyle=fill; c.fill(); } if(stroke){ c.strokeStyle=stroke; c.lineWidth=w||1.5; c.stroke(); } };
   const at=(c,x,y,a,fn)=>{ c.save(); c.translate(x,y); c.rotate(a); fn(); c.restore(); };
   // 剑：剑尖朝 a 方向，(x,y) 是剑身中点
-  function sword(c,x,y,a,len,col,al){ al=al===undefined?1:al; at(c,x,y,a,()=>{ const h=len/2, w=max(1.6,len*0.075);
-    poly(c,[[h,0],[h-w*2,-w],[-h*0.55,-w],[-h*0.55,w],[h-w*2,w]],rgba(steel(),al),rgba(edge(col),al),1.2);
+  function sword(c,x,y,a,len,col,al,blade){ al=al===undefined?1:al; at(c,x,y,a,()=>{ const h=len/2, w=max(1.6,len*0.075);
+    poly(c,[[h,0],[h-w*2,-w],[-h*0.55,-w],[-h*0.55,w],[h-w*2,w]],rgba(blade||steel(),al),rgba(edge(col),al),1.2);
     line(c,-h*0.55,-w*2.4,-h*0.55,w*2.4,rgba(col,al),2.2); line(c,-h*0.55,0,-h,0,rgba('120,90,60',al),2.4); }); }
   function spear(c,x,y,a,len,col,al){ al=al===undefined?1:al; at(c,x,y,a,()=>{ const h=len/2; line(c,-h,0,h-8,0,rgba('150,130,110',al),2.4); poly(c,[[h+4,0],[h-8,-4],[h-5,0],[h-8,4]],rgba(steel(),al),rgba(edge(col),al),1.2); line(c,h-10,0,h-13,5,rgba(col,al),2); }); }
   // 月牙刀光
@@ -214,7 +214,7 @@ const FX=(function(){
   const G='255,215,120';
   const BACK={
     alchemy(c,f,s){ orbit(f,3,f.r+9,1.6,(x,y,g,i)=>{ disc(c,x,y,4,rgba(['130,230,150','120,210,255','255,110,90'][i],.95)); disc(c,x-1.2,y-1.2,1.2,'rgba(255,255,255,.8)'); }); if(f.sk.buffT>0) upflame(c,f,5,20,f.dmgMult>1?'255,90,70':'110,210,255',.75); },
-    swordArray(c,f){ for(const k of [-1,1]) sword(c,f.x,f.y-3,-PI/2+k*0.7,f.r*4.3,'150,200,255',.95); },
+    swordArray(c,f){ for(const k of [-1,1]) sword(c,f.x,f.y-3,-PI/2+k*0.7,f.r*4.3,'205,140,20',.97,'255,214,92'); },
     skyChain(c,f){ orbit(f,10,f.r+5,-0.9,(x,y,g,i)=>at(c,x,y,g+PI/2,()=>{ c.strokeStyle='rgba(205,208,222,.85)'; c.lineWidth=1.8; c.beginPath(); if(i%2){ c.moveTo(-4,0); c.lineTo(4,0); } else c.ellipse(0,0,4.5,2.6,0,0,TAU); c.stroke(); })); },
     shackles(c,f,s){ const b=f.sk.broken||0; if(b>0) upflame(c,f,3+b,10+b*5,'255,190,90',.35+b*0.09); },
     cellRanged(c,f){ c.strokeStyle='rgba(120,160,255,.75)'; c.lineWidth=2; for(let i=0;i<14;i++){ const g=i*TAU/14+0.12*sin(T()*4+i), q=f.r+7+2*sin(T()*6+i*1.7); c.beginPath(); c.moveTo(f.x+cos(g)*f.r,f.y+sin(g)*f.r); c.lineTo(f.x+cos(g+0.12)*q,f.y+sin(g+0.12)*q); c.stroke(); } },
@@ -389,7 +389,18 @@ const FX=(function(){
     if(ty==='cellRanged'){ disc(c,b.x,b.y,6,'rgba(95,130,240,.75)'); ring(c,b.x,b.y,6,'rgba(180,200,255,.95)',1.3); disc(c,b.x+1,b.y,2.2,'rgba(30,40,110,.95)'); return; }
     if(ty==='rapidCast'){ line(c,b.x-ux*22,b.y-uy*22,b.x,b.y,'rgba(190,140,255,.45)',6); star(c,b.x,b.y,8,'215,185,255',1,T()*9,4); disc(c,b.x,b.y,3,'#fff'); return; }
     const col=ty==='turretShot'?'120,225,255':'255,205,90'; line(c,b.x-ux*18,b.y-uy*18,b.x,b.y,rgba(col,.4),4.5); line(c,b.x-ux*9,b.y-uy*9,b.x,b.y,rgba(col,.95),3); disc(c,b.x,b.y,2.8,'rgba(255,250,225,1)'); }
-  function flyingSword(c,s){ const a=Math.atan2(s.vy,s.vx); line(c,s.x-cos(a)*34,s.y-sin(a)*34,s.x,s.y,'rgba(130,205,255,.35)',5); sword(c,s.x,s.y,a,26,'110,190,255',1); }
+  // 从角度 a 往 b 转，k 是转了多少（0 到 1）
+  function turn(a,b,k){ let d=b-a; while(d>PI) d-=TAU; while(d<-PI) d+=TAU; return a+d*k*k*(3-2*k); }
+  // 飞剑：从环绕的位置出发并进真正的路线，剑尖一直对着敌人。身后拖着剑光，剑尖劈开两道气流
+  function flyingSword(c,s){ const va=Math.atan2(s.vy,s.vx), age=1.8-s.life, k=s.ox===undefined?0:max(0,1-age/s.oT), e=k*k*(3-2*k), x=s.x+s.ox*e, y=s.y+s.oy*e;
+    const tg=k>0?nearestEnemyPoint(s.x,s.y,s.team):null, a=tg?turn(va,Math.atan2(tg.y-y,tg.x-x),min(1,k*3)):va, L=min(1,age/0.1), T0=T();
+    at(c,x,y,a,()=>{
+      const g=c.createLinearGradient(-78*L-10,0,12,0); g.addColorStop(0,'rgba(95,180,240,0)'); g.addColorStop(0.65,'rgba(130,210,255,.38)'); g.addColorStop(1,'rgba(235,250,255,.9)');
+      c.fillStyle=g; c.beginPath(); c.moveTo(14,-3.4); c.lineTo(-78*L-10,0); c.lineTo(14,3.4); c.closePath(); c.fill();                    // 剑光
+      c.lineCap='round'; for(const d of [-1,1]){ c.strokeStyle='rgba(215,240,255,'+(0.75*L)+')'; c.lineWidth=1.7; c.beginPath(); c.moveTo(23,0); c.quadraticCurveTo(8,d*4,-14*L,d*11); c.stroke();      // 剑尖劈开的气流
+        for(let i=0;i<2;i++){ const u=(T0*7+i*0.5+(d>0?0.25:0)+s.life)%1; c.strokeStyle='rgba(200,232,255,'+(0.55*(1-u)*L)+')'; c.lineWidth=1.2; c.beginPath(); c.moveTo(-10-u*46,d*(8+u*5)); c.lineTo(-26-u*46,d*(9+u*6)); c.stroke(); } }      // 往后飘的风丝
+      c.lineCap='butt'; });
+    sword(c,x,y,a,34,'95,180,240',1); }
   function swing(c,f,s){ const R=f.r+s.reach, a0=f.sk.aim-s.arc/2, p=f.sk.swingProg, cur=a0+s.arc*p, al=p<0.6?1:1-(p-0.6)/0.4*0.6; c.save(); c.fillStyle=rgba('140,225,120',.3*al); c.beginPath(); c.arc(f.x,f.y,R,a0,cur); c.arc(f.x,f.y,R*0.55,cur,a0,true); c.closePath(); c.fill(); ring(c,f.x,f.y,R,rgba('220,255,205',al),3,max(a0,cur-0.9),cur); sword(c,f.x+cos(cur)*(R*0.58),f.y+sin(cur)*(R*0.58),cur,R*0.95,'120,210,100',1); c.restore(); }
-  return { element, sync, back, front, over, explosion, meteor, bullet, flyingSword, swing, sword, chain, vine, bolt, beam, dragon, lotus, rune, star, spear, tentacle, reset, HIT, BACK, FRONT, count:()=>[strikes.length,parts.length] };
+  return { element, sync, back, front, over, explosion, meteor, bullet, turn, flyingSword, swing, sword, chain, vine, bolt, beam, dragon, lotus, rune, star, spear, tentacle, reset, HIT, BACK, FRONT, count:()=>[strikes.length,parts.length] };
 })();
