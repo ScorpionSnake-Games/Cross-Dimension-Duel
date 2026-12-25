@@ -1050,6 +1050,16 @@ function aiHeading(f, e, dt){
   let kd=0, flank=0, pull=null;                     // kd：这次拉扯想保持的距离；flank：绕侧面的弧度；pull：想靠近的点
   const myCD=skillCD(f), hisCD=skillCD(e);
   const eReach = e.c.skill && e.c.skill.range ? tier('range', e.c.skill.range) : 60;
+  if(ai==='screen'){                                 // 召唤师保命：站到最靠前的己方单位（秦牧的诸神）身后，不再绕圈
+    let ally=null, allyD=Infinity;
+    for(const u of fighters){ if(u===f || u.team!==f.team || !u.alive()) continue; const dd=(u.x-e.x)**2+(u.y-e.y)**2; if(dd<allyD){ allyD=dd; ally=u; } }
+    if(!ally) return [-ux,-uy];                     // 还没召唤出来：先直接后撤
+    const ax=ally.x-e.x, ay=ally.y-e.y, al=Math.hypot(ax,ay)||1;
+    const px=ally.x+ax/al*(ally.r+f.r+34), py=ally.y+ay/al*(ally.r+f.r+34);
+    if(outOfArena(px,py)) return [-ux,-uy];         // 目标点在场外就沿远离敌方的方向走
+    const dx=px-f.x, dy=py-f.y, dl=Math.hypot(dx,dy)||1;
+    return dl<12 ? [0,0] : [dx/dl, dy/dl];        // 已躲在后面就站住，不横着绕
+  }
   if(ai==='stall'){                                 // 先避战：前几秒躲着走（手里的远程照打），到点再按本来的打法上
     // 只在对面是往上贴的打法时才躲；对面也在拉开的话，两边一起躲就没人打了，直接按本来的打法上
     const his=e.aiOverride || AI_PICK[e.c.id] || e.c.ai || (SKILLS[e.c.skill.type]||{}).ai || 'chase';
