@@ -27,6 +27,6 @@ registerSkill('aura', {
 registerHero({ id:'jiangnan', color:'#4cc9f0', emblem:'crown', name:'江南', src:'帝尊',
   size:'中', hp:'高', speed:'中', contact:'中',
   skill:{type:'aura', radius:150, buff:0.2, dmg:'中', range:'大', cd:1.8},
-  desc:'玄天教主：光环笼罩半径150，范围内所有友军（含自己）伤害+30%；另有教令爆发清理贴脸的敌人。单挑平庸，混搭队里是核心增益。',
+  desc:'玄天教主：光环笼罩半径150，范围内所有友军（含自己）伤害+20%；另有教令爆发清理贴脸的敌人。单挑平庸，混搭队里是核心增益。',
   i18n:{name:'Jiang Nan', src:'Emperor Domination (Di Zun)',
-    desc:'Sect Master aura: every ally within 150 radius (himself included) deals +30% damage, plus a decree burst to clear anyone hugging him. Mediocre solo, a core buffer in mixed teams.'} });
+    desc:'Sect Master aura: every ally within 150 radius (himself included) deals +20% damage, plus a decree burst to clear anyone hugging him. Mediocre solo, a core buffer in mixed teams.'} });

@@ -35,10 +35,10 @@ function registerHero(h){ ROSTER.push(h); }
    关掉的包不出现在选人列表、锦标赛和强度测试里。以后出第三弹只要给角色标上 pack:3 就行。 */
 const PACK_KEY='ctdz_packs_off';
 let packsOff=(()=>{ try{ return JSON.parse(localStorage.getItem(PACK_KEY))||[]; }catch(e){ return []; } })();
-function heroPack(c){ return c.pack||1; }
-function packList(){ return [...new Set(ROSTER.map(heroPack))].sort((a,b)=>a-b); }
+function heroPack(c){ return c.custom ? -1 : (c.pack||1); }                 // 自制角色（js/custom.js）不属于任何一弹，记作 -1
+function packList(){ return [...new Set(ROSTER.filter(c=>!c.custom).map(heroPack))].sort((a,b)=>a-b); }
 function activeRoster(){
-  const on=ROSTER.filter(c=>!packsOff.includes(heroPack(c)));
+  const on=ROSTER.filter(c=>!c.remote && !packsOff.includes(heroPack(c)));    // remote：联机时对方带来的自制角色，只在那一局里用，不进自己的名单
   return on.length ? on : ROSTER.slice();      // 存档里把包全关了的话就当没关，免得界面空掉
 }
 function registerSkill(type,def){ SKILLS[type]=def; }
@@ -77,6 +77,13 @@ function recordResult(winnerIds, loserIds){
    ===================================================================== */
 let teams = {L:[], R:[]};        // 每方一个英雄id数组，可混搭、可重复
 const MAX_TEAM = 10;
+/* ---------- 大乱斗：每个角色自成一队，2 到 10 个一起打，最后站着的赢 ----------
+   普通对战的队名还是 'L' / 'R'；大乱斗的队名是 '1' 到 '10'。 */
+let ffaOn=false;                 // 选人界面上勾没勾
+let ffa=null;                    // 正在打的这一局：{ids:[…], out:{队名:出局时间}, rank:[…]}；普通对战时是 null
+const FFA_MAX=10, FFA_TIME=90;   // 最多几个人、单局上限（秒）
+const TEAM_COL={L:'#4ea1ff', R:'#ff5a6a', 1:'#4ea1ff', 2:'#ff5a6a', 3:'#5ddc7a', 4:'#ffc145', 5:'#b983ff', 6:'#3fe0d0', 7:'#ff8a3d', 8:'#ff7ac8', 9:'#c8d644', 10:'#d9dee8'};
+const ffaIds=()=>teams.L.concat(teams.R).slice(0,FFA_MAX);       // 本地大乱斗：左右两栏选的都算，各打各的
 const $ = s=>document.querySelector(s);
 
 /* ---------- 中/英 i18n ---------- */
@@ -94,9 +101,10 @@ function L(zh,en){ return LANG==='en'? en : zh; }
 const TIER_EN={小:'S',中:'M',大:'L',低:'Lo',高:'Hi',快:'Fast',慢:'Slow'};
 function tierL(v){ return LANG==='en'? (TIER_EN[v]||v) : v; }
 
-function cName(c){ return LANG==='en'&&c.i18n? c.i18n.name : c.name; }
+// 自制角色的名字一律带上"自制"：名字和图标可以随便起，不标的话能冒充内置角色
+function cName(c){ return c.custom ? c.name+L('（自制）',' (custom)') : LANG==='en'&&c.i18n? c.i18n.name : c.name; }
 // 短名：球下面的标签用。只有带括号的长名字才需要单独给（如 克莱恩（周明瑞）→ 克莱恩），没给就用全名
-function cShort(c){ return LANG==='en'&&c.i18n ? (c.i18n.short||c.i18n.name) : (c.short||c.name); }
+function cShort(c){ return c.custom ? L('自制·','Custom·')+c.name : LANG==='en'&&c.i18n ? (c.i18n.short||c.i18n.name) : (c.short||c.name); }
 function cSrc(c){  return LANG==='en'&&c.i18n? c.i18n.src  : c.src;  }
 function cDesc(c){ return LANG==='en'&&c.i18n? c.i18n.desc : c.desc; }
 function applyLang(){
@@ -126,8 +134,16 @@ function badgeRow(c){
   const parts = [`${L('体型','Size')} ${T(c.size)}`, `${L('血','HP')} ${c.hp? T(c.hp) : c.hpRaw}`, `${L('速','Spd')} ${T(c.speed)}`, `${L('撞','Ram')} ${T(c.contact)}`];
   const s=c.skill, def=SKILLS[s.type];
   if(def&&def.badges) parts.push(...def.badges(s,L,tierL));
-  if(c.revive)                  parts.push((c.revive.times||1)>1 ? L('复活'+c.revive.times+'次','Revives x'+c.revive.times) : L('复活一次','Revive once'));
+  if(c.revive && !(c.revive.times>99)) parts.push((c.revive.times||1)>1 ? L('复活'+c.revive.times+'次','Revives x'+c.revive.times) : L('复活一次','Revive once'));
   if(c.growth)                  parts.push(L('越战越强','Scales up'));
+  if(c.custom){ const pc=v=>Math.round(v*100)+'%';             // 自制角色加的通用属性也写在卡上
+    if(c.unstoppable && !c.baseHas.unstoppable) parts.push(L('不吃控制','Control-immune'));
+    if(c.luckDodge && !c.baseHas.luckDodge) parts.push(L('闪避 ','Dodge ')+pc(c.luckDodge));
+    if(c.resist) parts.push(L('减伤 ','Resist ')+pc(c.resist));
+    if(c.regen) parts.push(L('每秒回血 ','Regen ')+(Math.round(c.regen*1000)/10)+'%');
+    if(c.reflect && !c.baseHas.reflect) parts.push(L('反伤 ','Reflect ')+pc(c.reflect));
+    if(c.capHit && !c.baseHas.capHit) parts.push(L('单次伤害封顶 ','Hit cap ')+pc(c.capHit));
+    if(c.critChance!==undefined && !c.baseHas.critChance) parts.push(L('暴击 ','Crit ')+pc(c.critChance)); }
   return parts.map(t=>`<span class="b">${t}</span>`).join('');
 }
 function wrLine(c){
@@ -168,6 +184,8 @@ function renderFilters(){
   const lab=document.createElement('span'); lab.textContent=L('筛选','Filter'); lab.style.cssText='color:var(--dim);font-size:12px;margin-right:2px'; box.appendChild(lab);
   const packs=packList().filter(n=>!packsOff.includes(n));
   if(packs.length>1) for(const n of packs) add(L('第'+(CN[n]||n)+'弹','Set '+n), listFilter.pack===n, ()=>{ listFilter.pack = listFilter.pack===n ? 0 : n; });
+  if(ROSTER.some(c=>c.custom && !c.remote)) add(L('自制','Custom'), listFilter.pack===-1, ()=>{ listFilter.pack = listFilter.pack===-1 ? 0 : -1; });
+  else if(listFilter.pack===-1) listFilter.pack=0;
   for(const k in TAG_NAMES) add(L(TAG_NAMES[k][0],TAG_NAMES[k][1]), listFilter.tag===k, ()=>{ listFilter.tag = listFilter.tag===k ? '' : k; });
 }
 function renderList(side){
@@ -215,12 +233,13 @@ function renderTeam(side){
 function refreshStart(){
   const label=s=> teams[s].length? L(teams[s].length+'人', teams[s].length+' unit'+(teams[s].length>1?'s':'')) : '';
   $('#lpick').textContent=label('L'); $('#rpick').textContent=label('R');
-  $('#start').disabled = !(teams.L.length && teams.R.length);
+  $('#start').disabled = ffaOn ? ffaIds().length<2 : !(teams.L.length && teams.R.length);
   ONLINE.sync();                                  // 联机时：把自己这边的队伍发出去，别人那边的不让改
 }
 $('#lsearch').oninput = ()=>renderList('L');
 $('#rsearch').oninput = ()=>renderList('R');
 $('#ctrlmode').onchange = (e)=>{ controlMode=e.target.checked; if(controlMode){ pvpMode=false; $('#pvpmode').checked=false; } };
+$('#ffamode').onchange = (e)=>{ ffaOn=e.target.checked; refreshStart(); };
 $('#recmode').onchange = (e)=>{ recMode=e.target.checked; };
 $('#tourney').onclick = ()=>{ tourStart(null); };
 $('#pvpmode').onchange = (e)=>{ pvpMode=e.target.checked; if(pvpMode){ controlMode=false; $('#ctrlmode').checked=false; } };
@@ -275,7 +294,7 @@ function runTest(REP){
   runStrengthTestAsync(REP, testTs,
     prog=>{ $('#testprog').textContent=L('测试中… ','Testing… ')+Math.round(prog*100)+'%'; },
     res=>{ fighters=[]; projectiles=[]; swords=[]; explosions=[]; meteors=[];
-      lastTest=res; buildMatrix(res);   // 测试台数据直接复用为锦标赛的克制矩阵
+      lastTest=res;
       renderTest(res, ((performance.now()-t0)/1000).toFixed(1)); setRepBtns(false); });
 }
 document.querySelectorAll('.rep').forEach(b=> b.onclick=()=>runTest(+b.dataset.n));
@@ -414,7 +433,8 @@ const P_KEYS={ 1:{up:'w',down:'s',left:'a',right:'d',cast:'j'},
                2:{up:'arrowup',down:'arrowdown',left:'arrowleft',right:'arrowright',cast:'/'} };
 const MATCH_MAX=60;   // 单局上限(秒)，防止双护盾流等无限僵持
 
-function tier(kind, key){ return M[kind][key]; }
+let dmgK=1;        // 正在出手的角色的伤害倍率：只有强制平衡过的自制角色才不是 1（见 tickSkill）
+function tier(kind, key){ return kind==='dmg' ? M.dmg[key]*dmgK : M[kind][key]; }
 
 // 每个角色固定的一点走位个性（由 id 算出，每局都一样，不影响平衡测试的可重复性）：
 // 同一类 AI 的角色速度、转向、拉扯距离、绕行幅度各差一点，不然同屏几个人动作完全同步
@@ -431,7 +451,7 @@ class Fighter{
     // 血量/撞击：默认走档位；也允许 hpRaw/contactRaw 直接给精确值（机制型角色用）
     this.maxHp = (c.hpRaw!==undefined ? c.hpRaw : tier('hp', c.hp)) * (c.hpMul||1) * (BALANCE_HP[c.id]||1);   // BALANCE_HP：js/balance.js 里的平衡微调表
     this.hp = this.maxHp;
-    this.contact = (c.contactRaw!==undefined ? c.contactRaw : tier('dmg', c.contact));
+    this.contact = (c.contactRaw!==undefined ? c.contactRaw : M.dmg[c.contact]) * (c.atkMul||1);
     this.baseContact = this.contact;              // 成长型用
     this.revived = false;                         // 复活是否已用
     this.contactCD = c.contactCD || CONTACT_CD;   // 可按单位自定义撞击冷却
@@ -468,7 +488,7 @@ class Fighter{
     this.sk = Object.assign({ang:Math.random()*6.28, swordCd:{}, phase:'orbit', t:t0,
       swinging:false, swingProg:0, aim:0, tether:null, tetherT:0, beam:null},
       def.state? def.state(st) : {});   // 占卜计时
-    this.color = team==='L'? '#4ea1ff' : '#ff5a6a';
+    this.color = TEAM_COL[team] || '#ff5a6a';
     this.player = false; this.pnum = 0; this.castQueued = false;   // 玩家操控 / 玩家编号 / 施法请求
     // 机制插件：角色声明 mechanic:'名字' 即挂上（见 mechanics/*.js 与 registerMechanic）
     this.mechDef = c.mechanic ? (MECH[c.mechanic]||null) : null;
@@ -480,7 +500,7 @@ class Fighter{
   enemies(){ const rm=this.realm||0; return fighters.filter(f=>f.alive() && f.team!==this.team && (f.realm||0)===rm); }   // realm：被拉进鬼域的人和域外的人互相选不中
   nearestEnemy(){
     let best=null,bd=1e9;
-    for(const e of this.enemies()){ const d=(e.x-this.x)**2+(e.y-this.y)**2; if(d<bd){bd=d;best=e;} }
+    for(const e of this.enemies()){ const d=(e.x-this.x)*(e.x-this.x)+(e.y-this.y)*(e.y-this.y); if(d<bd){bd=d;best=e;} }
     return best;
   }
 }
@@ -501,6 +521,17 @@ function spawnSpots(n, side, maxR){
     out.push([x, H*(row+1)/(inCol+1)]);
   }
   return out;
+}
+// 大乱斗的出生点：在场地里撒一层格点，去掉柱子、熔岩和墙边的，再一个个挑离别人最远的。挑完打乱顺序，谁都不固定占好位置
+function ffaSpots(n, maxR){
+  const ok=[], step=14, m=maxR+10;
+  const free=(x,y,q)=>!obstacleAt(x,y,maxR+q) && !(curMap && curMap.hazards && curMap.hazards.some(h=>Math.hypot(x-h.x,y-h.y)<h.r+maxR+q));
+  for(let y=m;y<=H-m;y+=step) for(let x=m;x<=W-m;x+=step) if([[m,0],[-m,0],[0,m],[0,-m]].every(([a,b])=>!outOfArena(x+a,y+b)) && free(x,y,6)) ok.push([x,y]);
+  if(!ok.length) ok.push([W/2,H/2]);
+  const out=[]; let best=ok[0], bd=-1; for(const p of ok){ const d=Math.hypot(p[0]-W/2,p[1]-H/2); if(d>bd){ bd=d; best=p; } } out.push(best);
+  while(out.length<n){ bd=-1; for(const p of ok){ let d=1e9; for(const o of out) d=Math.min(d,Math.hypot(p[0]-o[0],p[1]-o[1])); if(d>bd){ bd=d; best=p; } } out.push(best); }
+  for(let i=out.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)), t=out[i]; out[i]=out[j]; out[j]=t; }
+  return out.map(p=>p.slice());
 }
 /* ---------- 开场卡：标题 + 双方每个角色的技能一句话 ---------- */
 // 技能一句话 = 角色描述的第一句
@@ -529,30 +560,33 @@ function wrapLines(c2d, text, maxW, maxLines){
 function setIntro(title, sub){
   const side=s=>{ const m=new Map(); for(const id of teams[s]) m.set(id,(m.get(id)||0)+1);
     return [...m].map(([id,n])=>({ c:ROSTER.find(x=>x.id===id), n })).filter(x=>x.c); };
-  const cards={ L:side('L'), R:side('R') };
+  const cards= ffa ? { L:ffa.ids.map(id=>({c:ROSTER.find(x=>x.id===id), n:1})), R:[] } : { L:side('L'), R:side('R') };
   introInfo={ L:teamLabel('L'), R:teamLabel('R'), title:title, sub:sub, cards:cards };
+  if(ffa) introInfo.ffa=true;
   introT=Math.min(11, 3.5 + 1.0*(cards.L.length+cards.R.length));
 }
 function drawIntroCards(p){
   const I=introInfo, rows=I.cards.L.length+I.cards.R.length;
-  // 三档排版：两个人 → 大字多行；六个以内 → 中号两行；再多 → 小号一行
-  const big=rows<=2, mid=rows<=6;
-  const nameF=big?24:mid?16:13, descF=big?13:mid?11.5:10.5, lineH=descF+5, maxLines=big?4:mid?2:1;
-  const maxW=W-36, gap=big?16:mid?9:5, vsH=big?40:26;
+  // 说明文字的字号固定，任何人数、任何地图看起来都一样大（u 抵消不同大小的地图缩放到屏幕上的差别）。
+  // 放不下的时候减行数：4 行、3 行、2 行、1 行，1 行也放不下就只写名字，绝不缩字
+  const u=2.7/Math.min(1080/Math.min(W,H), 1920/Math.max(W,H)), duel=rows<=2;
+  const descF=13*u, lineH=18*u, maxW=W-36, vsH=I.ffa?0:(duel?40:26)*u; let nameF=(duel?24:16)*u, gap=(duel?16:8)*u, maxLines=4;
   ctx.textAlign='center'; ctx.textBaseline='alphabetic';
   ctx.font=descF+'px sans-serif';
   const mk=(x,col)=>({ c:x.c, n:x.n, col:col, lines:wrapLines(ctx, skillLine(x.c), maxW, maxLines) });
-  const Ls=I.cards.L.map(x=>mk(x,'120,180,255')), Rs=I.cards.R.map(x=>mk(x,'255,120,130'));
+  const Ls=I.cards.L.map(x=>mk(x,I.ffa?'235,240,250':'120,180,255')), Rs=I.cards.R.map(x=>mk(x,'255,120,130'));
   // 1v1 里被克的一方有逆风补偿：在名字下面单独写一行，观众知道这一场他被加强了多少
   const one=I.cards.L.length===1 && I.cards.R.length===1 && Ls[0].n===1 && Rs[0].n===1;
   if(one){ Ls[0].ud=udMult(Ls[0].c.id,Rs[0].c.id); Rs[0].ud=udMult(Rs[0].c.id,Ls[0].c.id); }
-  const bh=b=>nameF+6+(b.lines.length+(b.ud?1:0))*lineH+gap;
-  const total=Ls.reduce((a,b)=>a+bh(b),0)+vsH+Rs.reduce((a,b)=>a+bh(b),0);
-  const top=H*0.17, room=H*0.97-top;
+  const bh=b=>nameF+6+(b.lines.length+(b.ud?1:0))*lineH+gap, sum=()=>Ls.concat(Rs).reduce((a,b)=>a+bh(b),0)+vsH;
+  const top=H*0.085+38*u, room=H*0.985-top;
+  while(sum()>room && maxLines>0){ maxLines--; for(const b of Ls.concat(Rs)) b.lines = maxLines ? wrapLines(ctx, skillLine(b.c), maxW, maxLines) : []; if(maxLines===1) gap=5*u; }
+  if(sum()>room){ const k=(room-vsH)/(rows*(nameF+6+gap)); nameF*=k; gap*=k; }          // 只剩名字还放不下（二十个人）才压名字
+  const total=sum();
   let y=top+Math.max(0,(room-total)/2);
-  ctx.fillStyle=`rgba(255,255,255,${p})`; ctx.font='bold 22px sans-serif';
+  ctx.fillStyle=`rgba(255,255,255,${p})`; ctx.font='bold '+22*u+'px sans-serif';
   ctx.fillText(I.title||'', W/2, H*0.085);
-  if(I.sub){ ctx.fillStyle=`rgba(180,190,205,${p})`; ctx.font='13px sans-serif'; ctx.fillText(I.sub, W/2, H*0.085+21); }
+  if(I.sub){ ctx.fillStyle=`rgba(180,190,205,${p})`; ctx.font=13*u+'px sans-serif'; ctx.fillText(I.sub, W/2, H*0.085+21*u); }
   const block=b=>{
     const label=cName(b.c)+(b.n>1?' ×'+b.n:'');
     ctx.font='bold '+nameF+'px sans-serif';
@@ -569,29 +603,35 @@ function drawIntroCards(p){
     y+=gap;
   };
   Ls.forEach(block);
-  ctx.fillStyle=`rgba(255,255,255,${p*0.75})`; ctx.font='bold '+(big?20:15)+'px sans-serif';
-  ctx.fillText('VS', W/2, y+vsH*0.62); y+=vsH;
+  if(!I.ffa){ ctx.fillStyle=`rgba(255,255,255,${p*0.75})`; ctx.font='bold '+(duel?20:15)*u+'px sans-serif';
+    ctx.fillText('VS', W/2, y+vsH*0.62); y+=vsH; }
   Rs.forEach(block);
 }
 function startBattle(){
   if(window.BGM) BGM.start();               // 背景音乐（js/bgm.js）：极速录制和无画面测试时它自己不会响
-  fighters=[]; projectiles=[]; swords=[]; explosions=[]; meteors=[]; bullets=[]; bolts=[]; pendingSpawns=[]; battleT=0;
+  fighters=[]; projectiles=[]; swords=[]; explosions=[]; meteors=[]; bullets=[]; bolts=[]; pendingSpawns=[]; battleT=0; tailT=0; tailLeft=0;
   const spawn=(ids, side)=>{
     const cs=ids.map(id=>ROSTER.find(cc=>cc.id===id));
     const spots=spawnSpots(cs.length, side, Math.max(0, ...cs.map(c=>tier('size', c.size))));
     cs.forEach((c,i)=>{ fighters.push(new Fighter(c, side, spots[i][0], spots[i][1])); }); };
-  spawn(teams.L,'L');
-  spawn(teams.R,'R');
+  const live=ONLINE.drv && ONLINE.sim ? ONLINE.drv.ids() : null;       // 联机大乱斗：阵容由房间给
+  ffa = live ? {ids:live, out:{}, rank:[]} : (ffaOn && !tour && !ONLINE.sim && ffaIds().length>1) ? {ids:ffaIds(), out:{}, rank:[]} : null;
+  if(ffa){ const cs=ffa.ids.map(id=>ROSTER.find(c=>c.id===id)), spots=ffaSpots(cs.length, Math.max(...cs.map(c=>tier('size',c.size))));
+    cs.forEach((c,i)=>fighters.push(new Fighter(c, String(i+1), spots[i][0], spots[i][1]))); }
+  else { spawn(teams.L,'L'); spawn(teams.R,'R'); }
   applyMatchup();
   players={1:null,2:null};
-  if(controlMode||pvpMode){ const p=fighters.find(f=>f.team==='L'); if(p){ p.player=true; p.pnum=1; players[1]=p; } }
-  if(pvpMode){ const p=fighters.find(f=>f.team==='R'); if(p){ p.player=true; p.pnum=2; players[2]=p; } }
+  if(live){ if(ONLINE.lock) fighters.forEach((p,i)=>{ p.player=true; p.pnum=i+1; players[i+1]=p; }); }
+  else if(ffa){ const n=pvpMode?2:controlMode?1:0; for(let i=0;i<n;i++){ const p=fighters[i]; p.player=true; p.pnum=i+1; players[i+1]=p; } }
+  else if(controlMode||pvpMode){ const p=fighters.find(f=>f.team==='L'); if(p){ p.player=true; p.pnum=1; players[1]=p; } }
+  if(!ffa && pvpMode){ const p=fighters.find(f=>f.team==='R'); if(p){ p.player=true; p.pnum=2; players[2]=p; } }
   // 录制模式：清飘字、放开场标题卡、隐藏HUD按钮
   floaters=[]; introT=0; introInfo=null;
   outroT=0; outroInfo=null; outroNext=null;
   if(recMode || rec || turbo){              // 录制模式，或正在录像：放开场卡（带双方技能说明）
-    setIntro(L('谁更强？','WHO WINS?'), curMap? mName(curMap):'');
+    setIntro(ffa ? L('大乱斗','FREE FOR ALL') : L('谁更强？','WHO WINS?'), curMap? mName(curMap):'');
   }
+  if(live){ setIntro(L('大乱斗','FREE FOR ALL'), curMap? mName(curMap):''); introT=ONLINE.drv.INTRO; }      // 联机：每个人的开场卡必须一样长
   $('#select').style.display='none';
   $('#result').style.display='none';
   $('#battle').style.display='flex';
@@ -609,9 +649,13 @@ function startBattle(){
 }
 
 // ---- 强度测试台：后台跑一场（不渲染、不记录STATS）----
-// 逆风补偿（js/matchup.js）：只在 1v1 时生效。MATCHUP['a>b']=m 表示 a 打 b 这一场，a 的血量和伤害都乘 m。
+// 逆风补偿（js/matchup.js）：只在 1v1 时生效，弱的一方血量和伤害都乘一个倍率。
 // 表里只有实测胜率不到 20% 的对阵，倍率是把弱的一方补到刚过 20% 的最小值。
-function udMult(a,b){ return MATCHUP[b+'>'+a] ? 0 : (MATCHUP[a+'>'+b]||0); }   // 一对里只会有一方逆风；两边都有就都不算
+// 同一对角色在不同地图上强弱差很多，所以每张地图各有一张表（MATCHUP.maps[地图id]）；没有的地图（自己加的）不补偿
+function udMult(a,b){ const t=curMap && MATCHUP.maps[curMap.id]; if(!t || a===b) return 0;
+  const i=MATCHUP.pos[a], j=MATCHUP.pos[b]; if(i===undefined || j===undefined) return 0;
+  const n=MATCHUP.ids.length, lo=Math.min(i,j), hi=Math.max(i,j), k=2*(lo*n-lo*(lo+1)/2+hi-lo-1), v=(t.charCodeAt(k)-40)*80+t.charCodeAt(k+1)-40;
+  return v>0 && (v%2===1)===(i<j) ? 1+(v>>1)/100 : 0; }                // 奇数：排在前面的那个逆风；偶数：后面的那个。一对里只会有一方逆风
 function applyMatchup(){
   if(fighters.length!==2 || fighters[0].team===fighters[1].team) return;
   for(const [a,b] of [[fighters[0],fighters[1]],[fighters[1],fighters[0]]]){
@@ -627,7 +671,7 @@ function runHeadlessMatch(idL, idR, ts){
     fighters.push(new Fighter(cL,'L',W*0.22,yy));
     fighters.push(new Fighter(cR,'R',W*0.78,yy)); }
   applyMatchup();
-  projectiles=[]; swords=[]; explosions=[]; meteors=[]; bullets=[]; bolts=[]; pendingSpawns=[]; battleT=0; headless=true;
+  projectiles=[]; swords=[]; explosions=[]; meteors=[]; bullets=[]; bolts=[]; pendingSpawns=[]; battleT=0; tailT=0; tailLeft=0; headless=true;
   const maxSteps=Math.ceil(MATCH_MAX/0.016)+5;
   let winner='draw';
   for(let s=0;s<maxSteps;s++){
@@ -671,23 +715,32 @@ function runStrengthTestAsync(REP, ts, onProgress, onDone){
   chunk();
 }
 
+// 对局结束后战斗时间（battleT）停住，特效另外走自己的钟（tailT），不然最后一击的剑光、爆炸会停在第一帧。只管画面，不碰胜负和血量
+let tailT=0, tailLeft=0;
+function tailStep(dt){ tailT+=dt;
+  for(const ex of explosions) ex.t+=dt; explosions=explosions.filter(ex=>ex.t<ex.max);
+  for(const b of bolts) b.t-=dt; bolts=bolts.filter(b=>b.t>0);
+  for(const fl of floaters){ fl.t-=dt; fl.y-=26*dt; } floaters=floaters.filter(fl=>fl.t>0); }
+
 function loop(t){
   if(turbo) return;                      // 极速录制时由 turboLoop 驱动，不走实时帧循环
-  if(!running && outroT<=0) return;
+  if(!running && outroT<=0 && tailLeft<=0) return;
   let dt=(t-lastT)/1000; lastT=t; dt=Math.min(dt,0.033);
   // 一局刚打完：战斗已停，但还要继续出帧把"某某获胜"卡画出来
   if(outroT>0){
     // 倍速下这张卡也缩短，但最多按 2 倍缩——8 倍速下再按 8 倍缩就一闪而过看不清了
-    outroT -= dt*Math.min(speedMul,2);
+    outroT -= dt*Math.min(speedMul,2); tailStep(dt*Math.min(speedMul,2));
     draw(); recFrame();
     if(outroT<=0){ const go=outroNext; outroNext=null; outroInfo=null; if(go) go(); }
     else animId=requestAnimationFrame(loop);
     return;
   }
+  // 最后一击之后的定格：人不动，特效接着放完
+  if(!running){ const d=dt*Math.min(speedMul,2); tailLeft-=d; tailStep(d); draw(); recFrame(); if(tailLeft>0) animId=requestAnimationFrame(loop); return; }
   // 倍速 = 每帧多跑几个物理子步（不拉大单步，避免穿模）
   if(!paused || ONLINE.lock){                         // 联机操控时不能单方面暂停
     if(ONLINE.sim){                                   // 联机对战：固定步长 + 带种子的随机数，两边才能算出同一场。倍速只是多走几步，不影响结果
-      ONLINE.acc+=dt*(ONLINE.lock?1:speedMul); let n=0;            // 联机操控时固定 1 倍速
+      ONLINE.acc+=dt*(ONLINE.lock ? (ONLINE.drv ? ONLINE.drv.rate() : 1) : speedMul); let n=0;            // 联机操控时固定 1 倍速
       while(ONLINE.acc>=1/60 && running && n<20){
         if(ONLINE.lock && !ONLINE.ready()){ ONLINE.acc=Math.min(ONLINE.acc, 1/60); break; }   // 对方这一步的操作还没到：等一下，不往前算
         update(1/60); ONLINE.acc-=1/60; n++; }
@@ -720,6 +773,7 @@ function hurt(f, amt){
   if(recMode && amt>=1) floaters.push({x:f.x, y:f.y-f.r-4, v:amt, t:0.85});  // 飘伤害数字
   if(f.erode) amt *= (1 + 0.06*f.erode);                   // 春秋蝉·时光侵蚀：每层+6%受伤
   if(f.takeMul!==1) amt *= f.takeMul;                      // 魔佛：入魔挨打更疼，转佛减伤
+  if(f.c.resist) amt *= 1-f.c.resist;                      // 自制角色的通用属性：受伤减免
   if(f.c.capHit) amt = Math.min(amt, f.maxHp*f.c.capHit);  // 李七夜·不死：单次伤害封顶
   if(f.c.dmgFixed) amt = f.c.dmgFixed;                     // 67男孩：任何一下受伤都固定为 67
   if(f.shield>0){
@@ -788,6 +842,7 @@ function update(dt){
     // 压制回血（光阴之外的毒）：这一帧涨回来的血只算一部分
     if(f.antiHealT>0){ f.antiHealT-=dt; if(f._hp0!==undefined && f.hp>f._hp0) f.hp=f._hp0+(f.hp-f._hp0)*(1-(f.antiHeal||0)); }
     f._hp0=f.hp;
+    if(f.c.regen && f.hp>0 && !(f.downT>0) && f.hp<f.maxHp) f.hp=Math.min(f.maxHp, f.hp+f.maxHp*f.c.regen*dt);   // 自制角色的通用属性：每秒回血（放在上一行后面，压制回血的毒下一帧照样能压它）
     if(f.downT>0){                                // 倒地等复活：不能动、不能出手、谁也选不中他，时间到了站起来
       f.downT-=dt; f.stunT=Math.max(f.stunT,0.05); f.realm=-1;
       if(f.downT<=0){ f.realm=0; f.stunT=0; const d=SKILLS[f.c.skill.type]; if(d && d.onRise) d.onRise(f, f.c.skill); }
@@ -817,7 +872,7 @@ function update(dt){
     if(f.stunT>0) continue;               // 石化：不动
     const e=f.nearestEnemy(), sp=f.curSpeed();
     if(f.player){                         // 玩家操控：按该玩家的方向键定方向，无输入则滑行
-      const K=P_KEYS[f.pnum]; let dx=0,dy=0;
+      const K=P_KEYS[f.pnum]||P_KEYS[1]; let dx=0,dy=0;
       if(keyState[K.up])dy-=1; if(keyState[K.down])dy+=1; if(keyState[K.left])dx-=1; if(keyState[K.right])dx+=1;
       const tv=touchVec[f.pnum]; if(tv && (tv.x||tv.y)){ dx=tv.x; dy=tv.y; }   // 触屏摇杆：任意角度
       if(ONLINE.lock){ dx=ONLINE.in[f.pnum].x; dy=ONLINE.in[f.pnum].y; }        // 联机操控：只认两边对过表的那份操作，本机按键不直接生效
@@ -1118,7 +1173,7 @@ function aiHeading(f, e, dt){
 }
 function nearestEnemyPoint(x,y,team){
   let best=null,bd=1e9;
-  for(const e of fighters){ if(e.alive()&&e.team!==team){ const d=(e.x-x)**2+(e.y-y)**2; if(d<bd){bd=d;best=e;} } }
+  for(const e of fighters){ if(e.alive()&&e.team!==team){ const d=(e.x-x)*(e.x-x)+(e.y-y)*(e.y-y); if(d<bd){bd=d;best=e;} } }
   return best;
 }
 // 击退：让目标在 dur 秒内朝 ang 方向滑 dist 这么远。onSlam(目标)：滑行途中撞到边界或障碍时调用
@@ -1157,7 +1212,7 @@ function reflect(f,nx,ny){
 function okCast(f){ return !f.player || f.castQueued; }
 // 主动技能的冷却读数：{t:剩余, total:总时长}；无主动技能返回 null
 function skillCD(f){ const s=f.c.skill, d=SKILLS[s.type]; return d&&d.cd? d.cd(f,s) : null; }
-function tickSkill(f, dt){ const s=f.c.skill, d=SKILLS[s.type]; if(d&&d.tick) d.tick(f,dt,s); }
+function tickSkill(f, dt){ const s=f.c.skill, d=SKILLS[s.type]; if(d&&d.tick){ dmgK=f.c.atkMul||1; d.tick(f,dt,s); dmgK=1; } }
 
 function updateProjectiles(dt){
   for(const p of projectiles){
@@ -1245,7 +1300,29 @@ function teamLabel(side){        // 队伍描述："纪宁×2+萧炎"
 }
 // 召唤物不计入存活判定（否则一方靠随从"不死"）
 function teamAlive(team){ return fighters.some(f=>f.team===team && f.alive() && !f.isSummon); }
+// 大乱斗的结算：谁先倒下先记名次，剩一队（或到时间）就结束。返回名次最后写进 ffa.rank：[{i, id, t}]，第一名在前
+function ffaCheck(){
+  const live=[]; for(let i=0;i<ffa.ids.length;i++){ const t=String(i+1);
+    if(teamAlive(t)){ live.push(t); delete ffa.out[t]; continue; }          // 被春秋蝉拉回来的，出局记录作废
+    if(ffa.out[t]!==undefined) continue;
+    for(const f of fighters) if(f.team===t && !f.isSummon){ const d=SKILLS[f.c.skill.type]; if(d && d.onWipe && d.onWipe(f, f.c.skill)) return; }
+    ffa.out[t]=battleT; }
+  const over=battleT>=FFA_TIME; if(live.length>1 && !over) return;
+  running=false; lastWinSide=null;
+  const frac=t=>{ let s=0,n=0; for(const f of fighters) if(f.team===t && f.alive() && !f.isSummon){ s+=(f.hp+f.shield)/(f.maxHp+f.maxShield); n++; } return n?s/n:0; };
+  const all=ffa.ids.map((id,i)=>({i, id, t:ffa.out[String(i+1)], hp:frac(String(i+1))}));
+  all.sort((a,b)=> (b.t===undefined?1e9+b.hp:b.t)-(a.t===undefined?1e9+a.hp:a.t) || a.i-b.i);
+  // 同一步倒下的分不出先后：并列。place 是名次，tie 表示有人和他并列
+  all.forEach((r,k)=>{ const p=all[k-1]; r.place = p && p.t===r.t && p.hp===r.hp ? p.place : k+1; }); all.forEach(r=>{ r.tie=all.filter(x=>x.place===r.place).length>1; });
+  ffa.rank=all;
+  const w = live.length===0 ? L('同归于尽','Mutual destruction') : (over && live.length>1 ? L('时间到 · ','Time · ') : '')+nm(all[0].id)+(over && live.length>1 ? L(' 血量领先',' leads on HP') : '');
+  ffa.draw = live.length===0;
+  if(turbo){ turbo.freezeT=0.5; turbo.freezeFn=showResult.bind(null,w); } else { tailLeft=0.5; setTimeout(showResult.bind(null,w), 500/Math.min(speedMul,2)); }
+}
+// 名次那几个字：第 1 名 / 并列第 1 名
+function placeText(r){ return r.tie ? L('并列第 '+r.place+' 名　','Tied #'+r.place+'  ') : L('第 '+r.place+' 名　','#'+r.place+'  '); }
 function checkEnd(){
+  if(ffa) return ffaCheck();
   const lAlive=teamAlive('L');
   const rAlive=teamAlive('R');
   const timeout = battleT>=MATCH_MAX;
@@ -1279,14 +1356,15 @@ function checkEnd(){
   recordResult(wIds, lIds);
   // 定格半秒看清最后一击；倍速下同样缩短（和结算卡一样最多按 2 倍缩）
   if(turbo){ turbo.freezeT=0.5; turbo.freezeFn=showResult.bind(null,winner); }   // 极速录制：定格也按游戏内时间走
-  else setTimeout(showResult.bind(null,winner), 500/Math.min(speedMul,2));
+  else { tailLeft=0.5; setTimeout(showResult.bind(null,winner), 500/Math.min(speedMul,2)); }
 }
 
 /* =====================================================================
    6) 渲染
    ===================================================================== */
 function draw(){
-  const P=pal();
+  const P=pal(); FX.sync();                 // 特效都在 js/fx.js：只画，不影响胜负
+
   ctx.clearRect(0,0,W,H);
   ctx.fillStyle=P.bg; ctx.fillRect(0,0,W,H);
   // 场地形状：非矩形时把外侧挖空
@@ -1322,60 +1400,16 @@ function draw(){
     ctx.fillStyle=P.obs; ctx.fill();
     ctx.strokeStyle=P.obsEdge; ctx.lineWidth=2; ctx.stroke();
   }
-  // 爆炸
-  for(const ex of explosions){
-    const p=ex.t/ex.max;
-    ctx.beginPath(); ctx.arc(ex.x,ex.y,ex.r*p,0,6.29);
-    ctx.fillStyle=`rgba(255,140,60,${0.35*(1-p)})`; ctx.fill();
-    ctx.strokeStyle=`rgba(255,200,90,${0.9*(1-p)})`; ctx.lineWidth=3; ctx.stroke();
-  }
-  // 陨石（预警 → 冲击）
-  for(const m of meteors){
-    if(m.warn>0){
-      const p=1-m.warn/0.9;
-      ctx.beginPath(); ctx.arc(m.x,m.y,m.range,0,6.283);
-      ctx.setLineDash([7,7]); ctx.strokeStyle='rgba(255,175,80,.55)'; ctx.lineWidth=2; ctx.stroke(); ctx.setLineDash([]);
-      const fy=m.y-(1-p)*240;
-      ctx.beginPath(); ctx.arc(m.x,fy,17,0,6.283); ctx.fillStyle='#8a5636'; ctx.fill();
-      ctx.strokeStyle='#d99a5a'; ctx.lineWidth=2; ctx.stroke();
-    } else {
-      const p=m.flash/0.3;
-      ctx.beginPath(); ctx.arc(m.x,m.y,m.range*(1-0.12*p),0,6.283);
-      ctx.fillStyle=`rgba(255,150,70,${0.4*p})`; ctx.fill();
-      ctx.strokeStyle=`rgba(255,220,120,${p})`; ctx.lineWidth=4; ctx.stroke();
-    }
-  }
-  // 投掷物（火莲）
-  for(const p of projectiles){
-    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.29);
-    ctx.fillStyle='#ff8a3c'; ctx.fill();
-    ctx.strokeStyle='#ffd27a'; ctx.lineWidth=2; ctx.stroke();
-  }
-  // 连锁闪电
-  for(const b of bolts){
-    const a=b.t/0.22;
-    ctx.strokeStyle=`rgba(150,215,255,${a})`; ctx.lineWidth=3;
-    ctx.beginPath(); ctx.moveTo(b.x1,b.y1); ctx.lineTo(b.x2,b.y2); ctx.stroke();
-    ctx.strokeStyle=`rgba(255,255,255,${a*0.8})`; ctx.lineWidth=1.2; ctx.stroke();
-  }
-  // 左轮子弹
-  for(const b of bullets){
-    ctx.beginPath(); ctx.arc(b.x,b.y,3.5,0,6.29); ctx.fillStyle='#ffd24a'; ctx.fill();
-    ctx.strokeStyle='#7a5a10'; ctx.lineWidth=1; ctx.stroke();
-  }
-  // 御剑
-  for(const s of swords){
-    const a=Math.atan2(s.vy,s.vx);
-    ctx.save(); ctx.translate(s.x,s.y); ctx.rotate(a);
-    ctx.strokeStyle='#bfe3ff'; ctx.lineWidth=3;
-    ctx.beginPath(); ctx.moveTo(-10,0); ctx.lineTo(10,0); ctx.stroke();
-    ctx.restore();
-  }
+  for(const ex of explosions) FX.explosion(ctx, ex);
+  for(const m of meteors) FX.meteor(ctx, m);                         // 陨石（预警 → 冲击）
+  for(const p of projectiles) FX.lotus(ctx, p.x, p.y, p.r*1.5, battleT*4, 1);
+  for(const b of bolts) FX.bolt(ctx, b.x1, b.y1, b.x2, b.y2, '150,215,255', b.t/0.22, (b.x2+b.y2)|0, 3);
+  for(const b of bullets) FX.bullet(ctx, b);
+  for(const s of swords) FX.flyingSword(ctx, s);
   // 蓝银缠绕连线（画在球体下层）
   for(const f of fighters){
     if(f.alive() && f.c.skill.type==='entangle' && f.sk.tetherT>0 && f.sk.tether && f.sk.tether.alive()){
-      ctx.strokeStyle='rgba(120,180,255,.75)'; ctx.lineWidth=3;
-      ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(f.sk.tether.x,f.sk.tether.y); ctx.stroke();
+      FX.vine(ctx, f.x, f.y, f.sk.tether.x, f.sk.tether.y, 0.9, 1);
     }
   }
   // 角色
@@ -1387,28 +1421,14 @@ function draw(){
       const prog=Math.max(0,1-f.sk.t/st.chargeTime);
       ctx.beginPath(); ctx.arc(f.x,f.y,f.r+5+prog*12,0,6.283*prog);
       ctx.strokeStyle=`rgba(255,90,120,${0.35+0.6*prog})`; ctx.lineWidth=3; ctx.stroke();
-      if(f.sk.beam){ ctx.strokeStyle='rgba(255,80,120,.95)'; ctx.lineWidth=6;
-        ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(f.sk.beam.x,f.sk.beam.y); ctx.stroke(); }
     }
+    FX.back(ctx, f);                                                   // 身后的装束（剑、翅膀、机甲、火焰……）
     // 技能自定义绘制：角色文件里的 draw(f,ctx,s) 钩子
     { const d=SKILLS[st.type]; if(d && d.draw) d.draw(f, ctx, st); }
     // 机制自定义绘制：mechanics/*.js 里的 draw(f,ctx,p) 钩子
     if(f.mechDef && f.mechDef.draw) f.mechDef.draw(f, ctx, f.mechP);
-    // 通用连线残影：任何设置了 sk.beam 的技能（蓄力秒杀有自己的画法）
-    if(f.sk.beam && st.type!=='chargeNuke'){
-      const a=Math.max(0,f.sk.beam.t/0.25);
-      const col=(SKILLS[st.type]||{}).beamColor || '200,200,255';
-      ctx.strokeStyle=`rgba(${col},${a})`; ctx.lineWidth=4;
-      ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(f.sk.beam.x,f.sk.beam.y); ctx.stroke();
-    }
     // 韩立重剑横扫
-    if(st.type==='meleeSwing' && f.sk.swinging){
-      const R=f.r+st.reach, a0=f.sk.aim-st.arc/2, cur=a0+st.arc*f.sk.swingProg;
-      ctx.strokeStyle='rgba(170,235,150,.25)'; ctx.lineWidth=9;
-      ctx.beginPath(); ctx.arc(f.x,f.y,R,a0,cur); ctx.stroke();
-      ctx.strokeStyle='rgba(190,245,170,.95)'; ctx.lineWidth=4;
-      ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(f.x+Math.cos(cur)*R,f.y+Math.sin(cur)*R); ctx.stroke();
-    }
+    if(st.type==='meleeSwing' && f.sk.swinging) FX.swing(ctx, f, st);
     // 石昊回血光环
     if(st.type==='regen' && f.hp<f.maxHp){
       ctx.beginPath(); ctx.arc(f.x,f.y,f.r+3,0,6.283);
@@ -1428,9 +1448,7 @@ function draw(){
       for(let k=0;k<s.count;k++){
         const ang=f.sk.ang+k*(Math.PI*2/s.count);
         const sx=f.x+Math.cos(ang)*s.orbitR, sy=f.y+Math.sin(ang)*s.orbitR;
-        ctx.save(); ctx.translate(sx,sy); ctx.rotate(ang+Math.PI/2);
-        ctx.strokeStyle='#9fd4ff'; ctx.lineWidth=2.5;
-        ctx.beginPath(); ctx.moveTo(0,-7); ctx.lineTo(0,7); ctx.stroke(); ctx.restore();
+        FX.sword(ctx, sx, sy, ang+Math.PI/2, 24, '95,180,240', 1);
       }
     }
     // 球体
@@ -1438,6 +1456,7 @@ function draw(){
     ctx.fillStyle=f.c.color || f.color; ctx.fill();          // 角色专属主色
     ctx.strokeStyle=f.color; ctx.lineWidth=3.5; ctx.stroke(); // 外圈=阵营色（蓝左/红右）
     if(f.c.emblem) drawEmblem(ctx, f.c.emblem, f.x, f.y, f.r*0.62, 'rgba(15,18,26,.82)'); // 图腾
+    FX.front(ctx, f);                                                  // 手里的武器、机甲的胳膊
     // 石化：灰岩覆盖
     if(f.stunT>0){ ctx.beginPath(); ctx.arc(f.x,f.y,f.r,0,6.283);
       ctx.fillStyle='rgba(140,140,155,.6)'; ctx.fill(); }
@@ -1456,7 +1475,8 @@ function draw(){
     if(f.dodgeT>0){ ctx.beginPath(); ctx.arc(f.x,f.y,f.r+4,0,6.283);
       ctx.setLineDash([3,5]); ctx.strokeStyle='rgba(190,130,255,.85)'; ctx.lineWidth=2.5; ctx.stroke(); ctx.setLineDash([]); }
     // 玩家操控标记：白色光环 + "你"
-    if(f.player){
+    if(f.player && ONLINE.drv && f.pnum!==ONLINE.drv.num){ ctx.fillStyle=f.color; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText(f.pnum+L('号',''), f.x, f.y-f.r-18); }     // 联机大乱斗：别人只标号码，不露冷却
+    else if(f.player){
       ctx.beginPath(); ctx.arc(f.x,f.y,f.r+7,0,6.283);
       ctx.strokeStyle='#fff'; ctx.lineWidth=2.5; ctx.stroke();
       ctx.fillStyle='#fff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center';
@@ -1484,7 +1504,7 @@ function draw(){
     const segs=Math.max(1, Math.ceil(f.maxHp/SEG));
     const bw=Math.min(120, segs*PX), bx=f.x-bw/2, by=f.y-f.r-11;
     ctx.fillStyle='#000a'; ctx.fillRect(bx,by,bw,bh);                 // 底
-    ctx.fillStyle= f.team==='L'?'#4ea1ff':'#ff5a6a';                  // 已有血量
+    ctx.fillStyle= TEAM_COL[f.team]||f.color;                         // 已有血量
     ctx.fillRect(bx,by,bw*Math.max(0,Math.min(1,f.hp/f.maxHp)),bh);
     ctx.strokeStyle='rgba(0,0,0,.9)'; ctx.lineWidth=1;               // 分格刻度
     for(let k=1;k<segs;k++){ const gx=bx+bw*(k*SEG/f.maxHp);
@@ -1501,6 +1521,7 @@ function draw(){
   }
   // 盖在球体上层的技能绘制：角色文件里的 drawOver(f,ctx,s) 钩子（例如牢笼的栅栏要压在被关的人身上）
   for(const f of fighters){ const d=SKILLS[f.c.skill.type]; if(d && d.drawOver && f.alive()) d.drawOver(f, ctx, f.c.skill); }
+  FX.over(ctx);                                                        // 出手、命中、火星
   if(recMode || introT>0) drawRecOverlay();
   if(outroT>0 && outroInfo) drawOutro();
 }
@@ -1620,6 +1641,7 @@ function showResult(winner){
   if(tour){ tourAdvance(lastWinSide); return; }   // 锦标赛：无缝进下一场
   if(rec || turbo){
     // 正在录像：结算页是网页元素、录不进去，所以先在画布上放一张「谁赢了」的卡，录完这张再收尾
+    if(ffa){ showOutro(ffa.draw ? {single:true, side:null, text:winner} : {champ:ffa.rank[0].id, w:ffa.rank[0].id}, 1.8, ()=>{ recStop(300); turboStop(0.3); showResultDom(winner); }); return; }
     const ids = lastWinSide ? teams[lastWinSide] : [];
     showOutro({ single:true, side:lastWinSide, text:winner,
                 label: lastWinSide ? teamLabel(lastWinSide) : null,
@@ -1633,7 +1655,15 @@ function showResultDom(winner){
   hideBracket();                                  // 普通对局：别把上一次的对阵树留在结算页
   $('#battle').style.display='none';
   $('#result').style.display='flex';
-  $('#winnerText').textContent = winner+L(' 获胜',' wins');
+  $('#winnerText').textContent = winner+(ffa && ffa.draw ? '' : L(' 获胜',' wins'));
+  $('#rematch').style.display = ONLINE.drv ? 'none' : '';
+  if(ffa){ const box=$('#statLine'); box.innerHTML='';                       // 大乱斗：列名次，不算进胜率（人数不同，胜率没法和 1v1 放一起比）
+    ffa.rank.forEach((r,k)=>{ const d=document.createElement('div'); d.style.cssText='display:flex;gap:10px;justify-content:center;align-items:center;margin:3px 0';
+      const me=ONLINE.drv && ONLINE.drv.num===r.i+1; const dot=document.createElement('span'); dot.style.cssText='width:10px;height:10px;border-radius:50%;background:'+TEAM_COL[r.i+1];
+      const t=document.createElement('span'); if(me||r.place===1) t.style.cssText='font-weight:700;color:var(--text)';
+      t.textContent=placeText(r)+nm(r.id)+(ONLINE.drv ? L('（'+(me?'你':(r.i+1)+'号')+'）',' ('+(me?'you':'player '+(r.i+1))+')') : '')+(r.t===undefined ? '' : L('　撑了 '+r.t.toFixed(1)+' 秒','  lasted '+r.t.toFixed(1)+'s'));
+      d.appendChild(dot); d.appendChild(t); box.appendChild(d); });
+    return; }
   const idsShown=[...new Set([...teams.L,...teams.R])];
   $('#statLine').innerHTML = idsShown.map(id=>{
     const wr=winRate(id);
@@ -1660,7 +1690,7 @@ function backToSelect(){
   ONLINE.quit();                           // 联机对局中途退出：告诉对方，并把随机数换回平常的
   recStop(0); turboStop(0);                // 中途退出：已录的部分照样存盘
   running=false; cancelAnimationFrame(animId); keyState={}; players={1:null,2:null};
-  tour=null; introT=0; outroT=0; outroInfo=null; outroNext=null;
+  tour=null; ffa=null; introT=0; tailLeft=0; outroT=0; outroInfo=null; outroNext=null;
   floaters=[]; hideBracket(); hudHidden=false; $('#hud').style.display='flex';
   $('#battle').style.display='none'; $('#result').style.display='none';
   $('#select').style.display='flex';
@@ -1709,30 +1739,39 @@ document.addEventListener('keyup',e=>{ const k=e.key.toLowerCase(); if(MOVE_KEYS
 let tour=null;          // {round, queue, next, matchN, mode}
 const TOUR_SIZE=32;     // 锦标赛参赛人数上限（角色总数超过它时随机抽这么多人）
 let matchupWR=null;     // 克制矩阵：matchupWR[a][b] = a 打 b 的胜率(0~1)
-let matrixReps=0;       // 该矩阵每对跑了多少局（样本量，决定分辨率）
 let strengthRank=null;  // 综合强度排序（强→弱）
 
-// 把测试台结果转成矩阵
-function buildMatrix(res){
-  matchupWR={}; matrixReps=res.REP;
-  res.ids.forEach(a=>{ matchupWR[a]={};
-    res.ids.forEach(b=>{ if(a!==b) matchupWR[a][b]=res.beat[a][b]/res.REP; }); });
-  strengthRank=testRows(res).map(r=>r.id);
-}
-// 需要矩阵时：有就用，没有就先后台快跑一轮循环赛
-const QUICK_REPS = 8;    // 自动分析的采样数：3遍只有0/33/67/100四档，分不出真正的胶着对局
+// 需要矩阵时：内置角色之间的胜率是提前打好随游戏带着的（js/winrates.js，每张地图、每一对各 20 局），直接用。
+// 只有表里没有的对阵（自制角色）才现场打，每对 QUICK_REPS 局；数值改过、表对不上了，就全部现场打。
+const QUICK_REPS = 10;
+let matrixMap='';        // 现在这份矩阵是哪张地图的
+// 数值指纹：平衡表、克制表、打法表、角色参数有任何一处变了，它就变，旧的胜率表自动作废
+function statKey(){
+  const own=o=>Object.keys(o).filter(k=>!k.includes('u_')).sort().map(k=>k+o[k]).join(), s=own(BALANCE_HP)+own(MATCHUP.maps)+own(AI_PICK)
+    +ROSTER.filter(c=>!c.custom).map(c=>JSON.stringify([c.id,c.size,c.hp,c.hpRaw,c.hpMul,c.speed,c.speedMul,c.contact,c.contactRaw,c.contactCD,c.skill,c.revive,c.ai])).sort().join();
+  let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36); }
+let _bakedOK=null;
+function bakedMatrix(){
+  if(typeof WINRATES==='undefined' || !curMap || !WINRATES.maps[curMap.id]) return null;
+  if(_bakedOK===null) _bakedOK = WINRATES.key===statKey(); if(!_bakedOK) return null;
+  const ids=WINRATES.ids, t=WINRATES.maps[curMap.id], m={}; ids.forEach(a=>{ m[a]={}; }); let p=0;
+  for(let i=0;i<ids.length;i++) for(let j=i+1;j<ids.length;j++){ m[ids[i]][ids[j]]=(t.charCodeAt(p++)-65)/WINRATES.reps; m[ids[j]][ids[i]]=(t.charCodeAt(p++)-65)/WINRATES.reps; }   // 一对两个字母：各赢了几局（A=0）
+  return m; }
+function tourIds(){ const withCustom = typeof CUSTOM!=='undefined' && CUSTOM.tourOn(); return activeRoster().filter(c=>!c.custom || withCustom).map(c=>c.id); }
 function ensureMatrix(cb){
-  if(matchupWR && activeRoster().every(c=>matchupWR[c.id])){ cb(); return; }
-  if(lastTest && lastTest.ts===1 && lastTest.REP>=QUICK_REPS && activeRoster().every(c=>lastTest.ids.includes(c.id))){   // 复用齿轮台已跑过的高精度数据
-    buildMatrix(lastTest); cb(); return;
-  }
-  const btn=$('#tourney'), old=btn.textContent;
-  runStrengthTestAsync(QUICK_REPS, 1,
-    p=>{ btn.textContent=L('分析对局中 ','Analysing ')+Math.round(p*100)+'%'; },
-    res=>{ buildMatrix(res); btn.textContent=old; cb(); });
+  const ids=tourIds(), lack=()=>{ const out=[]; for(let i=0;i<ids.length;i++) for(let j=i+1;j<ids.length;j++) if(!matchupWR[ids[i]] || matchupWR[ids[i]][ids[j]]===undefined) out.push([ids[i],ids[j]]); return out; };
+  if(!matchupWR || matrixMap!==curMap.id){ matchupWR=bakedMatrix()||{}; matrixMap=curMap.id; }
+  const done=()=>{ const avg=a=>{ let s=0,n=0; for(const b of ids) if(b!==a){ s+=matchupWR[a][b]; n++; } return n?s/n:0; }, k={}; ids.forEach(a=>{ k[a]=avg(a); }); strengthRank=ids.slice().sort((a,b)=>k[b]-k[a]); cb(); };
+  const todo=lack(); if(!todo.length){ done(); return; }
+  const btn=$('#tourney'), old=btn.textContent; let p=0; btn.disabled=true;
+  (function chunk(){ const t0=performance.now();
+    while(p<todo.length && performance.now()-t0<30){ const [a,b]=todo[p++]; let x=0,y=0; for(let r=0;r<QUICK_REPS;r++){ const w=r%2 ? runHeadlessMatch(b,a,1) : runHeadlessMatch(a,b,1); if(w===a) x++; else if(w===b) y++; }
+      (matchupWR[a]=matchupWR[a]||{})[b]=x/QUICK_REPS; (matchupWR[b]=matchupWR[b]||{})[a]=y/QUICK_REPS; }
+    btn.textContent=L('分析对局中 ','Analysing ')+Math.round(p/todo.length*100)+'%';
+    if(p<todo.length) setTimeout(chunk,0); else { btn.textContent=old; btn.disabled=false; done(); } })();
 }
 // 两两配对：按模式决定谁碰谁
-function makePairs(list, mode){
+function makePairs(list, mode, first){
   const pool=list.slice(), pairs=[];
   if(mode==='seed' && strengthRank){
     // 强弱分区：最强 vs 最弱，让顶尖种子尽量晚相遇（决赛才是最强对决）
@@ -1744,7 +1783,9 @@ function makePairs(list, mode){
       let bi=0,bj=1,best=1e9;
       for(let i=0;i<pool.length;i++) for(let j=i+1;j<pool.length;j++){
         const wr=(matchupWR[pool[i]]||{})[pool[j]];
-        const d=(wr===undefined)?0.5:Math.abs(wr-0.5);
+        // 带逆风补偿的对阵是完克局（补完也只有两成左右），不算势均力敌：排到最后，实在没别的可配才用。
+        // 不这么做的话，8 局的小样本里碰巧打成 4:4 的完克局会被当成五五开挑出来
+        const d=(udMult(pool[i],pool[j])||udMult(pool[j],pool[i])) ? 1 : (wr===undefined)?0.5:Math.abs(wr-0.5);
         if(d<best){ best=d; bi=i; bj=j; }
       }
       const a=pool[bi], b=pool[bj];
@@ -1753,6 +1794,22 @@ function makePairs(list, mode){
   } else {
     for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
     while(pool.length>=2) pairs.push([pool.shift(), pool.shift()]);
+  }
+  // 第一轮任何签表都不排决一死战；势均力敌签表后面几轮也尽量不排。
+  // 上面是一对一对挑的，挑到最后可能只剩完克局，所以排完再拿它和别的对阵换人，换到没有为止
+  if(first || mode==='close'){
+    const bad=(a,b)=>!!(udMult(a,b)||udMult(b,a));
+    const gap=(a,b)=>{ const w=mode==='close' && matchupWR && (matchupWR[a]||{})[b]; return typeof w==='number' ? Math.abs(w-0.5) : 0; };
+    for(let g=0; g<200; g++){
+      const i=pairs.findIndex(p=>bad(p[0],p[1])); if(i<0) break;
+      const [a,b]=pairs[i]; let best=null, bs=1e9;
+      for(let j=0;j<pairs.length;j++){ if(j===i) continue; const [c,d]=pairs[j];
+        for(const [p,q] of [[[a,c],[d,b]],[[a,d],[c,b]]]){ if(bad(p[0],p[1])||bad(q[0],q[1])) continue;
+          const s=Math.max(gap(p[0],p[1]),gap(q[0],q[1])); if(s<bs){ bs=s; best=[j,p,q]; } } }
+      if(best){ pairs[i]=best[1]; pairs[best[0]]=best[2]; continue; }
+      if(!first || pairs.length<3) break;                                  // 人太少，换不开
+      const j=(i+1+Math.floor(Math.random()*(pairs.length-1)))%pairs.length, [c,d]=pairs[j]; pairs[i]=[a,c]; pairs[j]=[d,b];      // 一步换不开：先随便换一次再试
+    }
   }
   return {pairs, bye: pool.length? pool[0] : null};   // 奇数人时剩一个轮空
 }
@@ -1765,17 +1822,20 @@ function tourStart(mode){
   const m = mode || ($('#tourmode')? $('#tourmode').value : 'close');
   const run=()=>{
     // 参赛名额固定 TOUR_SIZE 人：角色比这多时每届随机抽，保证签表永远是满的（5 轮、没有轮空）
-    let ids=activeRoster().map(c=>c.id);
+    let ids, r;
+    for(let tries=0; tries<40; tries++){                   // 抽到的 32 人偶尔怎么配都躲不开完克局：重抽，保证第一轮没有决一死战
+    ids=tourIds();                                         // 自制角色默认不参加锦标赛，勾了才进
     if(ids.length>TOUR_SIZE){
       // 默认更出名的（更早的弹）更容易入选：每个角色的权重是下一弹角色的两倍。勾了"平均抽取"就人人一样
       // 带权不放回抽样：每人算 random^(1/权重)，取最大的 TOUR_SIZE 个
       const even=tourEven(), last=Math.max(...packList());
-      const key={}; for(const c of activeRoster()) key[c.id]=Math.pow(Math.random(), 1/(even? 1 : Math.pow(2, last-heroPack(c))));
+      const key={}; for(const c of activeRoster()) key[c.id]=Math.pow(Math.random(), 1/(even||c.custom ? 1 : Math.pow(2, last-heroPack(c))));   // 自制角色按最新一弹的权重算
       ids.sort((x,y)=>key[y]-key[x]);
       ids=ids.slice(0,TOUR_SIZE);
       for(let i=ids.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [ids[i],ids[j]]=[ids[j],ids[i]]; }
     }
-    const r=makePairs(ids, m);
+    r=makePairs(ids, m, true);
+    if(!r.pairs.some(([a,b])=>udMult(a,b)||udMult(b,a))) break; }
     // log: 每场比赛一条 {round,a,b,w}；byes: 每轮轮空的人。结束后靠这两样重建对阵树
     tour={ round:1, mode:m, pairs:r.pairs, idx:0, next:r.bye?[r.bye]:[], matchN:0,
            log:[], byes:{}, total:ids.length };
@@ -1802,7 +1862,7 @@ function tourNextMatch(){
   const rn = (tour.pairs.length-tour.idx)*2 + tour.next.length + 2;   // 场上还剩多少人
   // 有矩阵就把预测胜率打在开场卡上——观众一眼知道这场是不是胶着
   let odds='';
-  if(matchupWR && matchupWR[a] && matchupWR[a][b]!==undefined){
+  if(matchupWR && matchupWR[a] && matchupWR[a][b]!==undefined && !udMult(a,b) && !udMult(b,a)){     // 完克局不打预测胜率：8 局的样本对它不准，卡上已经写了决一死战
     const p=Math.round(matchupWR[a][b]*100);
     odds='　'+p+'% vs '+(100-p)+'%';
   }
@@ -2008,10 +2068,10 @@ async function turboLoop(){
   while(turbo===T && !T.err){
     if(paused){ await new Promise(r=>setTimeout(r,100)); continue; }
     if(outroT>0){
-      outroT-=dt; turboFrame();
+      outroT-=dt; tailStep(dt); turboFrame();
       if(outroT<=0){ const go=outroNext; outroNext=null; outroInfo=null; if(go) go(); }
     } else if(T.freezeT>0){
-      T.freezeT-=dt; turboFrame();
+      T.freezeT-=dt; tailStep(dt); turboFrame();
       if(T.freezeT<=0){ const fn=T.freezeFn; T.freezeFn=null; if(fn) fn(); }
     } else if(running){
       update(dt); turboFrame();

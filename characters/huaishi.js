@@ -28,7 +28,7 @@ registerSkill('abyssSun', {
   drawOver(f, ctx, s){
     const k=f.sk; if(k.age<=s.rise*0.4) return;
     const up=Math.min(1,(k.age-s.rise*0.4)/(s.rise*0.6)), heat=Math.min(1,(k.age-s.rise)/18);
-    const sx=f.team==='L'? W*0.22 : W*0.78, sy=38+(1-up)*30, R=17+heat*9;
+    const sx=f.team==='L'? W*0.22 : f.team==='R'? W*0.78 : W*(0.15+0.07*Number(f.team)), sy=38+(1-up)*30, R=17+heat*9;
     ctx.save();
     if(k.age>s.rise){ ctx.fillStyle=`rgba(255,120,40,${0.03+0.08*Math.max(0,heat)})`; ctx.fillRect(0,0,W,H); }
     ctx.globalAlpha=up;

@@ -33,8 +33,8 @@ registerSkill('swordArray', {
       ctx.strokeStyle=`rgba(170,220,255,${0.7*a})`; ctx.lineWidth=2; ctx.stroke();
       for(let i=0;i<7;i++){ const ang=i*0.897+z.t*1.6, rr=s.radius*(0.25+0.6*((i*37%10)/10));   // 阵中的剑
         const x=z.x+Math.cos(ang)*rr, y=z.y+Math.sin(ang)*rr;
-        ctx.strokeStyle=`rgba(215,238,255,${0.9*a})`; ctx.lineWidth=2;
-        ctx.beginPath(); ctx.moveTo(x,y-8); ctx.lineTo(x,y+8); ctx.stroke(); }
+        FX.sword(ctx, x, y-3*Math.sin(z.t*5+i), Math.PI/2, 26, '120,190,255', 0.95*a); }
+      FX.rune(ctx, z.x, z.y, s.radius*0.9, '170,220,255', 0.3*a, z.t*0.6, 8);
     }
   }
 });

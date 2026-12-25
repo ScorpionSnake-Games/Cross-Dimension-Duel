@@ -25,11 +25,7 @@ registerSkill('fortune', {
       else k.t=0.15;
     }
   },
-  draw(f, ctx, s){
-    if(f.sk.slash>0 && f.sk.beam){ const a=f.sk.slash/0.3;
-      ctx.strokeStyle=`rgba(255,240,170,${a})`; ctx.lineWidth=9;
-      ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(f.sk.beam.x,f.sk.beam.y); ctx.stroke(); }
-  }
+  draw(f, ctx, s){ }
 });
 registerHero({ id:'xuqian', pack:2, color:'#ffd166', emblem:'coin', name:'许七安', src:'大奉打更人',
   size:'中', hp:'中', speed:'中', contact:'低', critChance:0.40, critMult:2.0, luckDodge:0.20,

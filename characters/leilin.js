@@ -34,6 +34,6 @@ registerSkill('chipScan', {
 registerHero({ id:'leilin', pack:2, color:'#6fe3b1', emblem:'chip', name:'雷林·法雷尔', short:'雷林', src:'巫界术士',
   size:'中', hp:'中', speed:'中', contact:'低', kiteDist:155,
   skill:{type:'chipScan', dmg:'高', range:'大', cd:1.15, scanT:2.5, bonus:1.4, sap:0.15},
-  desc:'芯片分析：芯片一直在扫描离他最近的敌人，绿色的圈转满3.5秒就分析完成。之后他打这个人伤害多四成，这个人的输出也被看穿，少15%。换一个对手要重新扫。单挑越打越占便宜，面对一群人或者召唤物就吃亏。',
+  desc:'芯片分析：芯片一直在扫描离他最近的敌人，绿色的圈转满2.5秒就分析完成。之后他打这个人伤害多四成，这个人的输出也被看穿，少15%。换一个对手要重新扫。单挑越打越占便宜，面对一群人或者召唤物就吃亏。',
   i18n:{name:'Leylin Farlier', short:'Leylin', src:'Warlock of the Magus World',
-    desc:'Chip analysis: his chip keeps scanning the nearest enemy, and when the green ring fills after 3.5s the analysis is done. From then on he deals 40% more damage to that enemy, and its own output, now predictable, drops 15%. A new opponent has to be scanned again. Strong in a duel, at a disadvantage against a crowd or summons.'} });
+    desc:'Chip analysis: his chip keeps scanning the nearest enemy, and when the green ring fills after 2.5s the analysis is done. From then on he deals 40% more damage to that enemy, and its own output, now predictable, drops 15%. A new opponent has to be scanned again. Strong in a duel, at a disadvantage against a crowd or summons.'} });

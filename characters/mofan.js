@@ -24,9 +24,6 @@ registerSkill('elements', {
     const COL=['255,120,60','255,235,110','170,120,255'], next=f.sk.n%3;
     ctx.beginPath(); ctx.arc(f.x+f.r+7, f.y-f.r-2, 4.5, 0, 6.283);       // 小圆点 = 下一发是哪一系
     ctx.fillStyle=`rgba(${COL[next]},.95)`; ctx.fill();
-    const b=f.sk.beam; if(!b) return;
-    ctx.strokeStyle=`rgba(${COL[b.el]},${Math.max(0,b.t/0.22)})`; ctx.lineWidth=4;
-    ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(b.x,b.y); ctx.stroke();
   }
 });
 registerHero({ id:'mofan', pack:2, color:'#ff9f6b', emblem:'tri', name:'莫凡', src:'全职法师',

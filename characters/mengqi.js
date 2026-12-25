@@ -25,9 +25,6 @@ registerSkill('demonBuddha', {
     const d=f.sk.demon;
     ctx.beginPath(); ctx.arc(f.x,f.y,f.r+5,0,6.283);
     ctx.strokeStyle = d ? 'rgba(190,40,60,.85)' : 'rgba(255,215,120,.9)'; ctx.lineWidth=3; ctx.stroke();
-    const b=f.sk.beam; if(!b) return;
-    ctx.strokeStyle = d ? `rgba(220,50,70,${b.t/0.2})` : `rgba(255,220,130,${b.t/0.2})`; ctx.lineWidth=4;
-    ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(b.x,b.y); ctx.stroke();
   }
 });
 registerHero({ id:'mengqi', pack:2, color:'#e0aaff', emblem:'halves', name:'孟奇', src:'一世之尊',

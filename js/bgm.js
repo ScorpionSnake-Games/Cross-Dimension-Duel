@@ -84,7 +84,7 @@
         const comp=ac.createDynamicsCompressor(); comp.threshold.value=-16; comp.ratio.value=5; comp.attack.value=0.004; comp.release.value=0.16;
         master=ac.createGain(); master.gain.value=0.0001; master.connect(comp); comp.connect(ac.destination);
         noiseBuf=ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
-        const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+        const d=noiseBuf.getChannelData(0); let q=1; for(let i=0;i<d.length;i++){ q=(q*16807)%2147483647; d[i]=q/1073741823.5-1; }     // 不用 Math.random：开局时它是联机两边对好的，音乐不能去动它的顺序
       }
       if(ac.state==='suspended') ac.resume();
       master.gain.cancelScheduledValues(ac.currentTime);

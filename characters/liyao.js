@@ -33,6 +33,6 @@ registerSkill('crystalArmor', {
 registerHero({ id:'liyao', pack:2, color:'#7cc6e8', emblem:'hexarmor', name:'李耀', src:'修真四万年',
   size:'中', hp:'中', speed:'中', contact:'中',
   skill:{type:'crystalArmor', dmg:'中', range:'中', cd:1.15, armor:90, reforge:3.5, back:0.6},
-  desc:'晶铠：开局穿着一身130点的晶铠（金色护盾条），先掉铠再掉血。铠被打碎以后，只要连续3.2秒没挨打，他就当场重铸出七成的铠。一直压着他打就没事，放他喘口气就白打了。',
+  desc:'晶铠：开局穿着一身90点的晶铠（金色护盾条），先掉铠再掉血。铠被打碎以后，只要连续3.5秒没挨打，他就当场重铸出六成的铠。一直压着他打就没事，放他喘口气就白打了。',
   i18n:{name:'Li Yao', src:'Forty Millenniums of Cultivation',
-    desc:'Crystal armor: he starts in 130 points of crystal armor (the gold shield bar), which is lost before HP. Once it breaks, 3.2s without taking a hit lets him reforge 70% of it on the spot. Keep the pressure on and it stays broken; let him breathe and the work is undone.'} });
+    desc:'Crystal armor: he starts in 90 points of crystal armor (the gold shield bar), which is lost before HP. Once it breaks, 3.5s without taking a hit lets him reforge 60% of it on the spot. Keep the pressure on and it stays broken; let him breathe and the work is undone.'} });

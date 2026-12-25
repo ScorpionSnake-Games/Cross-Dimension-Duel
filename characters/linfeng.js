@@ -40,14 +40,7 @@ registerSkill('nineDragons', {
     }
     k.dr=k.dr.filter(d=>!d.dead);
   },
-  draw(f, ctx, s){
-    for(const d of f.sk.dr){
-      ctx.strokeStyle='rgba(120,40,160,.9)'; ctx.lineWidth=4; ctx.lineCap='round';
-      ctx.beginPath(); d.trail.forEach((p,i)=> i? ctx.lineTo(p[0],p[1]) : ctx.moveTo(p[0],p[1])); ctx.lineTo(d.x,d.y); ctx.stroke();
-      ctx.beginPath(); ctx.arc(d.x,d.y,4,0,6.283); ctx.fillStyle='rgba(225,170,255,.95)'; ctx.fill();
-    }
-    ctx.lineCap='butt';
-  }
+  draw(f, ctx, s){ for(const d of f.sk.dr) FX.dragon(ctx, d.trail.concat([[d.x,d.y]]), 7, 1); }
 });
 registerHero({ id:'linfeng', pack:2, color:'#b388eb', emblem:'serpent', name:'林枫', src:'绝世武神',
   size:'中', hp:'中', speed:'中', contact:'低', kiteDist:170,

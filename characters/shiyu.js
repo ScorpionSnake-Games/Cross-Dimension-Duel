@@ -59,6 +59,6 @@ registerSkill('petEvolve', {
 registerHero({ id:'shiyu', color:'#9ee04d', emblem:'paw', name:'时宇', src:'不科学御兽',
   size:'中', hp:'中', speed:'中', contact:'低', kiteDist:180,
   skill:{type:'petEvolve', respawnCD:6, evoRate:0.03, evoMax:0.7, cmdCD:5, cmdDur:2.4, cmdMul:1.4},
-  desc:'御兽：自动召唤一只永久契约兽（死后4秒自动重召），随存活时间不断进化。J 下达战斗指令：2.4秒内宠物增伤40%并加速冲锋。本体躲后面指挥。',
+  desc:'御兽：自动召唤一只永久契约兽（死后6秒自动重召），随存活时间不断进化。J 下达战斗指令：2.4秒内宠物增伤40%并加速冲锋。本体躲后面指挥。',
   i18n:{name:'Shi Yu', src:'Unscientific Beast Taming',
-    desc:'Beast taming: auto-summons a permanent bonded beast (auto-resummons 4s after death) that evolves the longer it lives. Press J to issue a battle command: +40% damage and a speed surge for 2.4s. He directs from the back.'} });
+    desc:'Beast taming: auto-summons a permanent bonded beast (auto-resummons 6s after death) that evolves the longer it lives. Press J to issue a battle command: +40% damage and a speed surge for 2.4s. He directs from the back.'} });

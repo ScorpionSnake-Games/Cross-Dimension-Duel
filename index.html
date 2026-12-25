@@ -25,9 +25,34 @@
   #topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 12px}
   #topbar .tools{display:flex;gap:6px}
   #topbar button{font-size:13px;padding:6px 10px}
-  #testpanel{display:none;position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:50;align-items:center;justify-content:center}
-  #testpanel .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:540px;width:92%;max-height:86vh;overflow:auto}
-  #testpanel h2{margin:0 0 6px;font-size:17px}
+  #testpanel, #makerpanel, #roompanel{display:none;position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:50;align-items:center;justify-content:center}
+  #testpanel .box, #makerpanel .box, #roompanel .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:540px;width:92%;max-height:86vh;overflow:auto}
+  #testpanel h2, #makerpanel h2, #roompanel h2{margin:0 0 6px;font-size:17px}
+  /* 自制角色（js/custom.js） */
+  #makerpanel .box, #roompanel .box{max-width:620px}
+  #roompanel .rrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+  #roompanel .code{font-size:26px;font-weight:800;letter-spacing:5px}
+  #roompanel .note{font-size:12px;color:var(--dim);line-height:1.5}
+  #roompanel input[type=text], #roompanel select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;font-family:inherit}
+  #roompanel .seats{display:flex;gap:6px;flex-wrap:wrap}
+  #roompanel .seat{border:1px solid var(--line);border-left-width:4px;border-radius:8px;padding:5px 9px;font-size:12px;background:var(--panel2)}
+  #roompanel .heroes{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px;max-height:270px;overflow:auto;background:var(--sunk);border-radius:10px;padding:8px}
+  #roompanel .hero{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;padding:6px 2px;border-radius:8px;border:2px solid transparent;cursor:pointer;text-align:center}
+  #roompanel .hero.on{border-color:var(--accent);background:var(--panel2)}
+  #roompanel .open{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0;font-size:13px}
+  #makerpanel .mrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:7px 0}
+  #makerpanel .mlab{flex:0 0 120px;font-size:12px;color:var(--dim)}
+  #makerpanel input[type=text], #makerpanel select, #makerpanel textarea{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:13px;font-family:inherit}
+  #makerpanel textarea{width:100%;height:84px;resize:vertical}
+  #makerpanel input[type=range]{flex:1;min-width:120px;accent-color:var(--accent)}
+  #makerpanel .val{flex:0 0 58px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+  #makerpanel .sec{font-size:12px;color:var(--dim);border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+  #makerpanel .item{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+  #makerpanel .item .nm{font-weight:700} #makerpanel .item .sub{font-size:11px;color:var(--dim)}
+  #makerpanel .embs{display:flex;flex-wrap:wrap;gap:4px;max-height:132px;overflow:auto;padding:4px;background:var(--sunk);border-radius:8px}
+  #makerpanel .embs canvas{border-radius:50%;cursor:pointer;border:2px solid transparent}
+  #makerpanel .embs canvas.on{border-color:var(--accent)}
+  #makerpanel .note{font-size:12px;color:var(--dim);line-height:1.5}
   #testresults table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
   #testresults th,#testresults td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
   #testresults th{color:var(--dim);font-weight:600}
@@ -155,7 +180,8 @@
     #hud button{min-height:40px;padding:8px 14px}
     #result{padding:14px;width:100%}
     #result .row{flex-wrap:wrap;justify-content:center}
-    #testpanel .box{padding:12px;width:96%}
+    #testpanel .box, #makerpanel .box, #roompanel .box{padding:12px;width:96%}
+    #makerpanel .mlab{flex-basis:100%}
   }
   @media (pointer:coarse){ #speedhint{display:none} }
 </style>
@@ -165,12 +191,19 @@
   <div id="topbar">
     <h1 data-zh="超时空对战 <span class='muted'>· V2</span>" data-en="Cross-Dim Duel <span class='muted'>· V2</span>">超时空对战 <span class="muted">· V2</span></h1>
     <div class="tools">
+      <button id="rooms" data-zh="联机大乱斗" data-en="Online brawl"></button>
+      <button id="maker" data-zh="自制角色" data-en="Custom heroes"></button>
       <button id="gear" data-zh="强度测试" data-en="Power test"></button>
       <button id="music" title="背景音乐 · Background music"></button>
       <button id="theme" title="亮色 / 暗色 · Light / dark">☾</button>
       <button id="lang" title="中 / EN">EN</button>
     </div>
   </div>
+
+  <!-- ============ 自制角色（内容由 js/custom.js 生成） ============ -->
+  <div id="makerpanel"><div class="box" id="makerbox"></div></div>
+  <!-- 联机大乱斗的房间（js/rooms.js） -->
+  <div id="roompanel"><div class="box" id="roombox"></div></div>
 
   <!-- ============ 强度测试台 ============ -->
   <div id="testpanel"><div class="box">
@@ -224,11 +257,13 @@
         <span class="lab" data-zh="角色包" data-en="Sets"></span>
         <div class="body"><div id="packs"></div>
           <label class="opt"><input type="checkbox" id="toureven"><span><span class="t" data-zh="锦标赛平均抽取" data-en="Even tournament draw"></span><span class="s" data-zh="每一弹里的角色被选中的概率相同" data-en="Heroes from every set are equally likely to be drawn"></span></span></label>
+          <label class="opt" id="tourcustomrow" style="display:none"><input type="checkbox" id="tourcustom"><span><span class="t" data-zh="自制角色参加锦标赛" data-en="Custom heroes join tournaments"></span><span class="s" data-zh="默认不参加" data-en="Off by default"></span></span></label>
         </div>
       </div>
       <div class="field">
         <span class="lab" data-zh="玩法" data-en="Play"></span>
         <div class="body">
+          <label class="opt"><input type="checkbox" id="ffamode"><span><span class="t" data-zh="大乱斗" data-en="Free for all"></span><span class="s" data-zh="每个角色各自为战" data-en="Every hero fights for itself"></span></span></label>
           <label class="opt"><input type="checkbox" id="ctrlmode"><span><span class="t" data-zh="操控左方首位" data-en="Control Left's first"></span><span class="s" id="ctrlhint" data-zh="WASD 移动 · J 放技能" data-en="WASD move · J skill"></span></span></label>
           <label class="opt"><input type="checkbox" id="pvpmode"><span><span class="t" data-zh="本地双人 PvP" data-en="Local 2-player PvP"></span><span class="s" id="pvphint" data-zh="左 WASD+J · 右 方向键+/" data-en="L: WASD+J · R: arrows + /"></span></span></label>
         </div>
@@ -317,10 +352,15 @@
 <script src="js/matchup.js"></script>
 <script src="js/aipick.js"></script>
 <script src="js/tags.js"></script>
+<script src="js/winrates.js"></script>
 <script src="js/bgm.js"></script>
+<script src="js/dmath.js"></script>
 <script src="js/online.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/fx.js"></script>
 <script src="js/touch.js"></script>
+<script src="js/custom.js"></script>
+<script src="js/rooms.js"></script>
 
 <!-- 内容清单：加角色/地图/机制只改 manifest.js，本文件永久不用动 -->
 <script src="manifest.js"></script>

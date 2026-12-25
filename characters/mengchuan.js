@@ -17,8 +17,7 @@ registerSkill('thunderDash', {
       k.trail={x0,y0,x1:f.x,y1:f.y,t:0.25}; k.t=s.cd;
     } else if(!f.player) k.t=0.12;
   },
-  draw(f, ctx, s){ const b=f.sk.trail; if(!b) return; ctx.strokeStyle=`rgba(200,180,255,${b.t/0.25})`; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(b.x0,b.y0);
-    const mx=(b.x0+b.x1)/2+(b.y1-b.y0)*0.08, my=(b.y0+b.y1)/2-(b.x1-b.x0)*0.08; ctx.lineTo(mx,my); ctx.lineTo(b.x1,b.y1); ctx.stroke(); }
+  draw(f, ctx, s){ const b=f.sk.trail; if(b) FX.bolt(ctx, b.x0, b.y0, b.x1, b.y1, '185,160,255', b.t/0.25, 7, 4.5); }
 });
 registerHero({ id:'mengchuan', pack:3, color:'#b9a6f5', emblem:'bolt', name:'孟川', src:'沧元图',
   size:'中', hp:'中', speed:'快', contact:'低', kiteDist:150,

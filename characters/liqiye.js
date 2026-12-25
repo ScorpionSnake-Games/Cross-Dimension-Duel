@@ -25,13 +25,7 @@ registerSkill('pierce', {
       } else if(!f.player){ f.sk.t=0.2; }
     }
   },
-  draw(f, ctx, s){
-    if(!f.sk.ray) return;
-    const a=Math.max(0,f.sk.ray.t/0.22);
-    ctx.strokeStyle=`rgba(255,240,180,${a})`; ctx.lineWidth=6;
-    ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(f.sk.ray.x,f.sk.ray.y); ctx.stroke();
-    ctx.strokeStyle=`rgba(255,255,255,${a*0.9})`; ctx.lineWidth=2; ctx.stroke();
-  }
+  draw(f, ctx, s){ }
 });
 registerHero({ id:'liqiye', color:'#6b6b7a', emblem:'skull', name:'李七夜', src:'帝霸',
   size:'中', hp:'中', speed:'中', contact:'低', capHit:0.12, kiteDist:200,

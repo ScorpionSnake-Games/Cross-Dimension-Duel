@@ -14,7 +14,7 @@ registerSkill('spiritFire', {
     else f.sk.lit.set(tg, s.dur);
   },
   drawOver(f, ctx, s){
-    for(const [e,t] of f.sk.lit){ if(!e.alive()) continue; for(let i=0;i<3;i++){ const a=battleT*5+i*2.1; ctx.beginPath(); ctx.arc(e.x+Math.cos(a)*(e.r+3), e.y+Math.sin(a)*(e.r+3), 3, 0, 6.283); ctx.fillStyle='rgba(120,255,170,.85)'; ctx.fill(); } }
+    for(const [e,t] of f.sk.lit){ if(!e.alive()) continue; for(let i=0;i<3;i++){ const a=battleT*5+i*2.1; ctx.save(); ctx.translate(e.x+Math.cos(a)*(e.r+1), e.y+Math.sin(a)*(e.r+1)); ctx.beginPath(); ctx.moveTo(-5,3); ctx.quadraticCurveTo(-5,-5,0,-15-3*Math.sin(a*3)); ctx.quadraticCurveTo(5,-5,5,3); ctx.closePath(); ctx.fillStyle='rgba(90,240,155,.85)'; ctx.fill(); ctx.restore(); } }
     for(const u of fighters) if(u.alive() && u.turned && u.owner===f){ ctx.beginPath(); ctx.arc(u.x,u.y,u.r+3,0,6.283); ctx.strokeStyle='rgba(120,255,170,.9)'; ctx.lineWidth=2; ctx.stroke(); }
   }
 });

@@ -29,6 +29,6 @@ registerSkill('qixue', {
 registerHero({ id:'fangping', pack:2, color:'#ef6f6c', emblem:'blood', name:'方平', src:'全球高武',
   size:'中', hpRaw:185, speed:'中', contact:'中',
   skill:{type:'qixue', dmg:'中', range:'小', cd:1.05, hpRate:0.026, dmgRate:0.024},
-  desc:'气血：血量上限每秒涨2.2%，攻击每秒涨1.6%，从头涨到尾，不看运气也没有上限。开局只是个普通近战，打到半分钟血量和伤害都比开局多一半。速战速决能赢他，拖下去不行。',
+  desc:'气血：血量上限每秒涨2.6%，攻击每秒涨2.4%，从头涨到尾，不看运气也没有上限。开局只是个普通近战，打到半分钟血量和伤害都比开局多七成。速战速决能赢他，拖下去不行。',
   i18n:{name:'Fang Ping', src:'Global Martial Arts',
-    desc:'Vitality: max HP rises 2.2% and damage 1.6% every second, from start to finish, with no luck involved and no cap. He opens as an ordinary brawler; half a minute in he has half again as much health and damage. Beat him quickly or not at all.'} });
+    desc:'Vitality: max HP rises 2.6% and damage 2.4% every second, from start to finish, with no luck involved and no cap. He opens as an ordinary brawler; half a minute in his health and damage are both up by about 70%. Beat him quickly or not at all.'} });

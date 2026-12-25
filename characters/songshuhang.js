@@ -37,8 +37,6 @@ registerSkill('groupChat', {
   },
   draw(f, ctx, s){
     const k=f.sk;
-    if(k.ray){ const a=Math.max(0,k.ray.t/0.25);
-      ctx.strokeStyle=`rgba(255,160,90,${a})`; ctx.lineWidth=7; ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(k.ray.x,k.ray.y); ctx.stroke(); }
     if(k.labelT>0 && k.label){ const a=Math.min(1,k.labelT/0.3), y=f.y-f.r-22, txt=L(k.label[0],k.label[1]);
       ctx.font='bold 12px sans-serif'; ctx.textAlign='center';
       const w=ctx.measureText(txt).width+12;                    // 一个聊天气泡

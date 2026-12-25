@@ -41,7 +41,7 @@
   // 只在触屏设备、对局进行中、而且这一位确实由人操控时才显示
   const sync=()=>{ const on = TOUCH && $q('#battle').style.display==='flex' && (players[1]||players[2]);
     pads.style.display = on ? 'block' : 'none';
-    pads.querySelectorAll('.pad').forEach(pad=>{ const n=+pad.dataset.p, show = ONLINE.lock ? n===1 : !!players[n];     // 联机操控：每人只用自己屏幕下面那一套
+    pads.querySelectorAll('.pad').forEach(pad=>{ const n=+pad.dataset.p, show = ONLINE.lock ? n===1 && ONLINE.myNum()>0 : !!players[n];     // 联机操控：每人只用自己屏幕下面那一套
       pad.style.display = show ? 'flex' : 'none';
       if(!show){ touchVec[n].x=0; touchVec[n].y=0; } }); };
   setInterval(sync, 250);

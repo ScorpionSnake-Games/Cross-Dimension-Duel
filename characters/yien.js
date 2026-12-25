@@ -27,13 +27,11 @@ registerSkill('prophet', {
     const k=f.sk;
     if(f.blocks>0){ ctx.beginPath(); ctx.arc(f.x,f.y,f.r+7,0,6.283); ctx.setLineDash([4,5]);
       ctx.strokeStyle='rgba(150,235,255,.8)'; ctx.lineWidth=2; ctx.stroke(); ctx.setLineDash([]); }
-    if(k.ctr){ ctx.strokeStyle=`rgba(255,255,255,${k.ctr.t/0.25})`; ctx.lineWidth=4;
-      ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(k.ctr.x,k.ctr.y); ctx.stroke(); }
   }
 });
 registerHero({ id:'yien', pack:2, color:'#9be7f5', emblem:'seer', name:'伊恩', src:'高天之上',
   size:'中', hp:'中', speed:'中', contact:'低', kiteDist:150,
   skill:{type:'prophet', dmg:'中', range:'大', cd:1.0, foresee:2.5, counter:1.6},
-  desc:'先知：每3秒预知一次。身上有虚线圈的时候，下一次打向他的单体攻击必定落空，并且他立刻反击一下，反击躲不掉。专门克制出手慢、一下很重的对手；范围伤害和持续伤害预知不了。',
+  desc:'先知：每2.5秒预知一次。身上有虚线圈的时候，下一次打向他的单体攻击必定落空，并且他立刻反击一下，反击躲不掉。专门克制出手慢、一下很重的对手；范围伤害和持续伤害预知不了。',
   i18n:{name:'Ian', src:'Above the High Heavens',
-    desc:'Prophet: he foresees once every 3s. While the dashed ring is on him, the next single-target attack aimed at him misses and he strikes back at once; the counter cannot be dodged. Built to beat slow, heavy hitters; area and damage-over-time effects cannot be foreseen.'} });
+    desc:'Prophet: he foresees once every 2.5s. While the dashed ring is on him, the next single-target attack aimed at him misses and he strikes back at once; the counter cannot be dodged. Built to beat slow, heavy hitters; area and damage-over-time effects cannot be foreseen.'} });

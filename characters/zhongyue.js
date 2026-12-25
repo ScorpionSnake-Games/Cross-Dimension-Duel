@@ -14,8 +14,8 @@ registerSkill('thirdEye', {
   draw(f, ctx, s){
     const k=f.sk; if(!k.on || !k.on.alive()) return;
     const h=k.heat/s.maxHeat;
-    ctx.strokeStyle=`rgba(255,${Math.round(230-120*h)},${Math.round(150-110*h)},${0.55+0.4*h})`; ctx.lineWidth=2+5*h;
-    ctx.beginPath(); ctx.moveTo(f.x,f.y-f.r*0.3); ctx.lineTo(k.on.x,k.on.y); ctx.stroke();
+    FX.beam(ctx, f.x, f.y-f.r*0.7, k.on.x, k.on.y, `255,${Math.round(230-120*h)},${Math.round(150-110*h)}`, 0.6+0.4*h, 3+6*h+Math.sin(battleT*40)*0.8);
+    FX.star(ctx, k.on.x, k.on.y, 10+14*h, '255,225,150', 0.5+0.4*h, battleT*6, 6);
   }
 });
 registerHero({ id:'zhongyue', pack:2, color:'#ffe08a', emblem:'eye3', name:'钟岳', src:'人道至尊',

@@ -35,22 +35,19 @@ registerSkill('skySplit', {
     }
   },
   draw(f, ctx, s){
-    const k=f.sk;
-    if(k.wind){
-      const w=k.wind, p=1-w.t/s.windup, locked=w.t<=s.lock;
-      ctx.save();
-      ctx.setLineDash(locked? [] : [10,8]);
-      ctx.strokeStyle = locked ? 'rgba(255,90,90,.9)' : `rgba(255,225,150,${0.35+0.4*p})`;
-      ctx.lineWidth = locked ? 3 : 2;
-      ctx.beginPath(); ctx.moveTo(w.x,w.y); ctx.lineTo(w.x+Math.cos(w.a)*2400, w.y+Math.sin(w.a)*2400); ctx.stroke();
-      ctx.restore();
-    }
-    if(k.flash){
-      const a=Math.max(0,k.flash.t/0.32);
-      ctx.strokeStyle=`rgba(255,235,170,${a*.55})`; ctx.lineWidth=s.width*2;
-      ctx.beginPath(); ctx.moveTo(k.flash.x,k.flash.y); ctx.lineTo(k.flash.ex,k.flash.ey); ctx.stroke();
-      ctx.strokeStyle=`rgba(255,255,255,${a})`; ctx.lineWidth=4; ctx.stroke();
-    }
+    const w=f.sk.wind; if(!w) return;
+    const p=1-w.t/s.windup, locked=w.t<=s.lock;
+    ctx.save();
+    ctx.setLineDash(locked? [] : [10,8]);
+    ctx.strokeStyle = locked ? 'rgba(255,90,90,.9)' : `rgba(255,225,150,${0.35+0.4*p})`;
+    ctx.lineWidth = locked ? 3 : 2;
+    ctx.beginPath(); ctx.moveTo(w.x,w.y); ctx.lineTo(w.x+Math.cos(w.a)*2400, w.y+Math.sin(w.a)*2400); ctx.stroke();
+    ctx.restore();
+    // 蓄势：剑举到身后越来越长，剑气往剑上收；出剑那一下的挥砍和剑光在 js/fx.js 里
+    const a=w.a-1.9-0.5*p, L=f.r*(2.6+1.8*p);
+    FX.beam(ctx, f.x, f.y, f.x+Math.cos(a)*L, f.y+Math.sin(a)*L, '255,225,150', 0.25+0.5*p, 5+5*p);
+    FX.sword(ctx, f.x+Math.cos(a)*L*0.55, f.y+Math.sin(a)*L*0.55, a, L, '255,225,150', 1);
+    for(let i=0;i<6;i++){ const u=(p*2+i/6)%1, g=a+i*1.05, q=46*(1-u); FX.star(ctx, f.x+Math.cos(a)*L*0.6+Math.cos(g)*q, f.y+Math.sin(a)*L*0.6+Math.sin(g)*q, 2+2*u, '255,240,190', u*p, g, 4); }
   }
 });
 registerHero({ id:'chenpingan', color:'#8ecae6', emblem:'gourd', name:'陈平安', src:'剑来',

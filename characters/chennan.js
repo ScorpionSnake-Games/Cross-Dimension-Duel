@@ -36,11 +36,7 @@ registerSkill('skyChain', {
       } else if(!f.player){ k.t=0.15; }
     }
   },
-  draw(f, ctx, s){
-    const c=f.sk.link; if(!c || !c.who.alive()) return;
-    ctx.setLineDash([6,4]); ctx.strokeStyle='rgba(220,220,235,.9)'; ctx.lineWidth=3;
-    ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(c.who.x,c.who.y); ctx.stroke(); ctx.setLineDash([]);
-  }
+  draw(f, ctx, s){ const c=f.sk.link; if(c && c.who.alive()) FX.chain(ctx, f.x, f.y, c.who.x, c.who.y, '215,218,232', 0.95, 6*Math.sin(battleT*7)); }
 });
 registerHero({ id:'chennan', pack:2, color:'#b7b9c9', emblem:'tomb', name:'辰南', src:'神墓',
   size:'中', hp:'高', speed:'中', contact:'中',

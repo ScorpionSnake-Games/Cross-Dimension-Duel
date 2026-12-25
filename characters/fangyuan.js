@@ -121,6 +121,6 @@ registerHero({ id:'fangyuan', color:'#7fbf5f', emblem:'cicada', name:'古月方�
   size:'中', hp:'中', speed:'中', contact:'低', kiteDist:170,
   skill:{type:'chronoCicada', dmg:'中', range:'大', atkCD:1.45,
          cd:5.0, jitter:0.5, growBase:0.8, growPerSec:0.07, critLoss:0.03, depths:[5,4,3,2,1]},
-  desc:'春秋蝉：每5秒可发动一次，让全场所有人回到 5→4→3→2→1 秒前（位置、血量，连同这几秒里涨的属性和攒的成长全部倒流），五次用尽后彻底失效。他自己开局只有八成实力，之后每秒+7%全属性，这份成长按真实时间累积，**不会被自己的回溯抹掉**。代价是气运：每发动一次春秋蝉，暴击率掉3%（15%→0），五次用完再也不暴击。别人被反复推回原点，只有他一路变强。',
+  desc:'春秋蝉：每5秒可发动一次，让全场所有人回到 5→4→3→2→1 秒前（位置、血量，连同这几秒里涨的属性和攒的成长全部倒流），五次用尽后彻底失效。他自己开局只有八成实力，之后每秒+7%全属性，这份成长按真实时间累积，不会被自己的回溯抹掉。代价是气运：每发动一次春秋蝉，暴击率掉3%（15%→0），五次用完再也不暴击。别人被反复推回原点，只有他一路变强。',
   i18n:{name:'Fang Yuan', src:'Reverend Insanity',
     desc:'Spring Autumn Cicada: every 5s, rewinds EVERY fighter on the field to 5→4→3→2→1 seconds ago (positions, HP and any stats or growth gained in those seconds all roll back); after five uses it is spent forever. He starts at 80% strength and then gains +7% to all stats every second, accumulated on real elapsed time, so his growth is never undone by his own rewind. The price is luck: each Cicada use costs him 3% crit chance (15% → 0), so after five uses he never crits again. Everyone else keeps getting reset; only he keeps climbing.'} });

@@ -15,11 +15,8 @@ registerSkill('snipe', {
     if(!blocked) hitSingle(hit, tier('dmg',s.dmg)*s.mul*f.dmgMult, f);
     k.shot={x:f.x+dx*best, y:f.y+dy*best, t:0.22}; k.who=null; k.t=s.cd;
   },
-  drawOver(f, ctx, s){
-    const k=f.sk;
-    if(k.who && k.who.alive()){ ctx.strokeStyle=`rgba(255,80,80,${0.25+0.6*(1-k.aim/s.aim)})`; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(k.who.x,k.who.y); ctx.stroke(); }
-    if(k.shot){ ctx.strokeStyle=`rgba(255,235,200,${k.shot.t/0.22})`; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(k.shot.x,k.shot.y); ctx.stroke(); }
-  }
+  drawOver(f, ctx, s){ const k=f.sk; if(k.who && k.who.alive()){ const p=1-k.aim/s.aim, e=k.who, q=e.r+26-16*p; ctx.strokeStyle=`rgba(255,80,80,${0.25+0.6*p})`; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(e.x,e.y); ctx.stroke();
+    ctx.lineWidth=2; ctx.beginPath(); ctx.arc(e.x,e.y,q,0,6.283); for(let i=0;i<4;i++){ const g=i*1.571; ctx.moveTo(e.x+Math.cos(g)*(q-6),e.y+Math.sin(g)*(q-6)); ctx.lineTo(e.x+Math.cos(g)*(q+6),e.y+Math.sin(g)*(q+6)); } ctx.stroke(); } }
 });
 registerHero({ id:'fanxian', pack:3, color:'#e57373', emblem:'scope', name:'范闲', src:'庆余年',
   size:'中', hp:'中', speed:'中', contact:'低', kiteDist:230,

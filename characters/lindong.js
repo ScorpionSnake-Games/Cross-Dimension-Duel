@@ -37,6 +37,7 @@ registerSkill('devour', {
     ctx.fillStyle=`rgba(70,40,130,${0.16+0.1*p})`; ctx.fill();
     ctx.setLineDash([10,8]); ctx.lineDashOffset=-spin*12;
     ctx.strokeStyle='rgba(150,120,255,.75)'; ctx.lineWidth=2; ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset=0;
+    for(let k=0;k<4;k++){ ctx.strokeStyle='rgba(165,140,255,.6)'; ctx.lineWidth=2.5; ctx.beginPath(); for(let i=0;i<=14;i++){ const g=spin+k*1.571+i*0.22, q=R*(0.95-i*0.05); ctx[i?'lineTo':'moveTo'](h.x+Math.cos(g)*q,h.y+Math.sin(g)*q); } ctx.stroke(); }     // 往里卷的旋臂
     ctx.beginPath(); ctx.arc(h.x,h.y,R*0.22,0,6.283);
     ctx.fillStyle='rgba(10,6,24,.9)'; ctx.fill();
     ctx.strokeStyle='rgba(190,160,255,.9)'; ctx.lineWidth=2; ctx.stroke();

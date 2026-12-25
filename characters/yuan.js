@@ -19,7 +19,7 @@ registerSkill('lieyuan', {
       k.t=s.cd;
     } else if(!f.player) k.t=0.12;
   },
-  draw(f, ctx, s){ ctx.lineWidth=2; for(const b of f.sk.shots){ ctx.strokeStyle=`rgba(170,200,255,${b.t/0.18})`; ctx.beginPath(); ctx.moveTo(b.x0,b.y0); ctx.lineTo(b.x1,b.y1); ctx.stroke(); } }
+  draw(f, ctx, s){ for(const b of f.sk.shots) FX.beam(ctx, b.x0, b.y0, b.x1, b.y1, '150,190,255', b.t/0.18, 3.2); }
 });
 registerHero({ id:'yuan', pack:3, color:'#a9c4f5', emblem:'rows', name:'元', src:'雪鹰领主',
   size:'中', hp:'中', speed:'中', contact:'低', kiteDist:150,

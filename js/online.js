@@ -13,12 +13,14 @@ const ONLINE={
   // 联机操控用的状态
   ice:null, pc:null, ch:null, linkOpen:false, linkWhy:'', ctrl:false, lock:false, DELAY:4,
   tick:0, sent:0, inp:{1:{},2:{}}, in:{1:{x:0,y:0},2:{x:0,y:0}}, castLocal:false, stall:0, hs:{}, badHash:false, rec0:false,
-  myNum(){ return this.role()==='host' ? 1 : 2; },
+  myNum(){ return this.drv ? this.drv.num : this.role()==='host' ? 1 : 2; },
   role(){ return !this.me ? '' : this.me.peer==='h' ? 'host' : this.me.peer==='g1' ? 'guest' : 'watch'; },
   mySide(){ const r=this.role(); return r==='host' ? 'L' : r==='guest' ? 'R' : ''; },
   rng(seed){ let a=seed>>>0; return ()=>{ a=(a+0x6D2B79F5)>>>0; let t=a; t=Math.imul(t^(t>>>15), t|1); t^=t+Math.imul(t^(t>>>7), t|61); return ((t^(t>>>14))>>>0)/4294967296; }; },
-  useSeeded(){ if(this.seeded) Math.random=this.seeded; }, useNative(){ Math.random=this.native; },
-  ver(){ return ROSTER.length+'.'+Object.keys(MATCHUP).length+'.'+Object.keys(BALANCE_HP).length+'.'+Object.keys(AI_PICK).length; },
+  drv:null,                                              // 大乱斗房间（js/rooms.js）正在打的时候挂在这里，下面几个函数就转给它
+  useSeeded(){ if(this.seeded){ Math.random=this.seeded; DMATH.on(); } }, useNative(){ Math.random=this.native; DMATH.off(); },      // 随机数和三角函数一起换（js/dmath.js）
+  ver(){ const own=k=>!k.startsWith('u_'); return ROSTER.filter(c=>!c.custom).length+'.'+MATCHUP.ver+'.'+Object.keys(BALANCE_HP).filter(own).length+'.'+Object.keys(AI_PICK).filter(own).length; },   // 自制角色不算版本
+  defs(ids){ return typeof CUSTOM!=='undefined' ? CUSTOM.defsFor(ids) : []; },          // 队伍里用到的自制角色定义，跟着队伍一起发给对方
   async call(path, body){
     const r=await fetch(this.url+path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body||{})});
     const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||('HTTP '+r.status)); return j;
@@ -39,10 +41,10 @@ const ONLINE={
     catch(e){ this.say('加入失败：'+e.message, 'Could not join: '+e.message); }
   },
   begin(){ clearInterval(this.timer); this.timer=setInterval(()=>this.poll(), 1000); controlMode=false; pvpMode=false; this.ctrl=false; this.unlink(); this.link();
-    for(const id of ['ctrlmode','pvpmode']){ const b=document.getElementById(id); if(b){ b.checked=false; b.disabled=true; } }
+    ffaOn=false; for(const id of ['ctrlmode','pvpmode','ffamode']){ const b=document.getElementById(id); if(b){ b.checked=false; b.disabled=true; } }
     this.render(); },
   leave(){ clearInterval(this.timer); this.timer=null; if(this.me) this.cast({t:'bye'}); this.unlink(); this.ctrl=false; this.lock=false; this.me=null; this.peers=[]; this.sim=false; this.useNative();
-    for(const id of ['ctrlmode','pvpmode']){ const b=document.getElementById(id); if(b) b.disabled=false; }
+    for(const id of ['ctrlmode','pvpmode','ffamode']){ const b=document.getElementById(id); if(b) b.disabled=false; }
     this.say('', ''); this.render(); },
   async poll(){
     if(!this.me || this.busy || running) return;                 // 打起来之后不取信：两边各算各的，省流量
@@ -56,9 +58,10 @@ const ONLINE={
     if(d.t==='hello' && this.role()==='host'){ if(!this.peers.includes(from)) this.peers.push(from);
       if(d.ver!==this.ver()) this.say('对方的游戏版本和你不一样，结果可能对不上', 'The other player runs a different game version; results may not match');
       else this.say('对方已加入（'+this.me.code+'）。两边选好后点开始', 'Player joined ('+this.me.code+'). Press Start when both teams are picked');
-      this.send(from, {t:'team', side:'L', ids:teams.L, map:curMap? curMap.id : null}); if(teams.R.length) this.send(from, {t:'team', side:'R', ids:teams.R});
+      this.send(from, {t:'team', side:'L', ids:teams.L, defs:this.defs(teams.L), map:curMap? curMap.id : null}); if(teams.R.length) this.send(from, {t:'team', side:'R', ids:teams.R, defs:this.defs(teams.R)});
       this.send(from, {t:'opt', ctrl:this.ctrl}); }
     else if(d.t==='team' && (d.side==='L'||d.side==='R') && Array.isArray(d.ids) && d.side!==this.mySide()){
+      if(d.defs && typeof CUSTOM!=='undefined') CUSTOM.adopt(d.defs);
       const ids=d.ids.filter(id=>ROSTER.some(c=>c.id===id)).slice(0, MAX_TEAM); this.remote[d.side]=ids; teams[d.side]=ids.slice();
       if(d.map){ const m=MAPS.find(m=>m.id===d.map); if(m && (!curMap || curMap.id!==m.id)){ applyMap(m); renderMaps(); } }
       if(this.role()==='host') for(const p of this.peers) if(p!==from) this.send(p, d);          // 房主转给观战的人
@@ -72,7 +75,7 @@ const ONLINE={
     if(!this.me || this._in) return; this._in=true;
     const mine=this.mySide();
     for(const s of ['L','R']){
-      if(s===mine){ if(JSON.stringify(teams[s])!==JSON.stringify(this.remote[s])){ this.remote[s]=teams[s].slice(); this.cast({t:'team', side:s, ids:teams[s], map:this.role()==='host' && curMap ? curMap.id : null}); } }
+      if(s===mine){ if(JSON.stringify(teams[s])!==JSON.stringify(this.remote[s])){ this.remote[s]=teams[s].slice(); this.cast({t:'team', side:s, ids:teams[s], defs:this.defs(teams[s]), map:this.role()==='host' && curMap ? curMap.id : null}); } }
       else if(JSON.stringify(teams[s])!==JSON.stringify(this.remote[s])){ teams[s]=this.remote[s].slice(); renderTeam(s); renderList(s); }
     }
     const b=document.getElementById('start');
@@ -82,13 +85,15 @@ const ONLINE={
   hostStart(){
     if(this.role()!=='host') return;
     if(running || !(teams.L.length && teams.R.length && this.peers.length)) return;
-    const d={t:'start', seed:(this.native()*4294967296)>>>0, L:teams.L.slice(), R:teams.R.slice(), map:curMap? curMap.id : null, ver:this.ver(),
+    const d={t:'start', seed:(this.native()*4294967296)>>>0, L:teams.L.slice(), R:teams.R.slice(), defs:this.defs(teams.L.concat(teams.R)), map:curMap? curMap.id : null, ver:this.ver(),
              ctrl:this.ctrl && this.linkOpen, rec:!!recMode};
     for(const p of this.peers){ if(p==='g1' && this.linkOpen) this.p2p(d); else this.send(p, d); }      // 直连通着就走直连，对方马上收到
     this.run(d);
   },
   run(d){
     const m=MAPS.find(m=>m.id===d.map); if(m) applyMap(m);
+    if(d.defs && typeof CUSTOM!=='undefined') CUSTOM.adopt(d.defs);
+    if(!d.L.concat(d.R).every(id=>ROSTER.some(c=>c.id===id))){ this.say('对方队伍里有这边没有的角色，开不了', 'The other team has a hero this side does not have'); return; }
     teams.L=d.L.slice(); teams.R=d.R.slice(); this.remote={L:d.L.slice(), R:d.R.slice()}; this.theirs=null; this.mine=null;
     if(d.ctrl && this.role()==='watch'){ this.say('这一局是联机操控，不能观战', 'This match is player-controlled and cannot be watched'); return; }
     this.sim=true; this.acc=0; this.seed=d.seed;
@@ -101,7 +106,7 @@ const ONLINE={
   },
   // 一局打完：把结果和一个校验数发给对方，对得上才说明两边看的是同一场
   done(winner){
-    if(!this.sim) return; this.sim=false; this.useNative(); this.endLock();
+    if(!this.sim) return; if(this.drv){ this.drv.done(winner); return; } this.sim=false; this.useNative(); this.endLock();
     let h=Math.round(battleT*1000); for(const f of fighters) h=(h*31 + Math.round(f.hp*10) + Math.round(f.x) + Math.round(f.y))>>>0;
     this.mine={t:'result', winner:String(winner||''), hash:h}; this.cast(this.mine); this.compare();
   },
@@ -160,6 +165,7 @@ const ONLINE={
   state(){ let h=this.tick; for(const f of fighters) h=(h*31 + Math.round(f.hp*10) + Math.round(f.x*4) + Math.round(f.y*4))>>>0; return h; },
   // 每算一步之前调用：把自己的操作发出去；这一步双方的操作都齐了就装上并返回 true，没齐返回 false（原地等）
   ready(){
+    if(this.drv) return this.drv.ready();
     const me=this.myNum();
     while(this.sent < this.tick+this.DELAY+1){ const v=this.sample(); this.inp[me][this.sent]=v; this.p2p({i:[this.sent, v[0], v[1], v[2]]}); this.sent++; }
     const T=this.tick, Z=[0,0,0], a=T<this.DELAY ? Z : this.inp[1][T], b=T<this.DELAY ? Z : this.inp[2][T];
@@ -173,7 +179,7 @@ const ONLINE={
     this.tick++; return true; },
   endLock(){ if(!this.lock) return; this.lock=false; pvpMode=false; recMode=this.rec0; this.in={1:{x:0,y:0},2:{x:0,y:0}}; },
   // 对局中途退出（返回选人）时调用。silent：是对方先退或断线，不用再通知
-  quit(silent){ if(!this.sim) return; const was=this.lock; this.sim=false; this.useNative(); this.endLock(); if(was && !silent) this.p2p({t:'quit'}); },
+  quit(silent){ if(this.drv){ this.drv.quit(); return; } if(!this.sim) return; const was=this.lock; this.sim=false; this.useNative(); this.endLock(); if(was && !silent) this.p2p({t:'quit'}); },
   setCtrl(v){ if(this.role()!=='host') return; this.ctrl=!!v && this.linkOpen; this.cast({t:'opt', ctrl:this.ctrl}); this.render(); },
   render(){
     const box=document.getElementById('online'); if(!box) return; box.innerHTML='';

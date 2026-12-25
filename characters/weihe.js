@@ -33,6 +33,6 @@ registerSkill('breakBead', {
 registerHero({ id:'weihe', pack:2, color:'#f2a65a', emblem:'bead', name:'魏合', src:'十方武圣',
   size:'中', hpRaw:185, speed:'中', contact:'中',
   skill:{type:'breakBead', dmg:'中', range:'小', cd:1.05, fill:3.5, max:4, dmgUp:0.17, hpUp:0.12, spdUp:0.05},
-  desc:'破境珠：珠子每4.5秒攒满一次，攒满就破境，伤害、血量上限和速度一起涨一截，最多破4次。头顶的小圆点是已经破了几次。不是慢慢变强，是一档一档地跳。',
+  desc:'破境珠：珠子每3.5秒攒满一次，攒满就破境，伤害、血量上限和速度一起涨一截，最多破4次。头顶的小圆点是已经破了几次。不是慢慢变强，是一档一档地跳。',
   i18n:{name:'Wei He', src:'Martial Saint of the Ten Directions',
-    desc:'Breakthrough bead: the bead fills every 4.5s, and each time it does he breaks through, raising damage, max HP and speed together, up to 4 times. The dots over his head show how many breaks he has. He does not grow gradually; he jumps a tier at a time.'} });
+    desc:'Breakthrough bead: the bead fills every 3.5s, and each time it does he breaks through, raising damage, max HP and speed together, up to 4 times. The dots over his head show how many breaks he has. He does not grow gradually; he jumps a tier at a time.'} });

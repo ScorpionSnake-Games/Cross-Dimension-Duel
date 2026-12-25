@@ -12,12 +12,13 @@ registerSkill('mecha', {
     basicAttack(f, dt, s, {dmg:tier('dmg',s.dmg)*(k.had? 1 : s.foot)});
   },
   draw(f, ctx, s){
-    if(f.shield>0){ ctx.strokeStyle=`rgba(255,200,120,${0.4+0.55*f.shield/f.maxShield})`; ctx.lineWidth=3; ctx.strokeRect(f.x-f.r-6, f.y-f.r-6, (f.r+6)*2, (f.r+6)*2); }
+    if(f.sk.had && f.shield>0) return;            // 机甲本体、造到一半的蓝图都在 js/fx.js 里
+    if(f.sk.on && f.sk.build>0){ ctx.font='bold 10px sans-serif'; ctx.textAlign='center'; ctx.fillStyle='rgba(120,220,255,.95)'; ctx.fillText(L('建造 ','Building ')+Math.round((1-f.sk.build/s.rebuild)*100)+'%', f.x, f.y-f.r-18); }
   }
 });
 registerHero({ id:'hanxiao', pack:3, color:'#e9b872', emblem:'mech', name:'韩萧', src:'超神机械师',
   size:'中', hpRaw:120, speed:'中', contact:'中',
   skill:{type:'mecha', dmg:'高', range:'中', cd:1.1, armor:100, rebuild:7, blast:'大', blastDmg:'高', eject:1.35, foot:0.5},
-  desc:'机甲：开局坐在一台100点的机甲里（方框和金色护盾条）。机甲被打爆的瞬间原地自爆，炸伤周围所有敌人，他弹出来，本体血少、伤害减半但跑得快。7秒后不管在不在挨打，下一台机甲都会造好。打爆机甲的时候别站在旁边。',
+  desc:'机甲：开局坐在一台100点的机甲里（金色护盾条就是机甲的血）。机甲被打爆的瞬间原地自爆，炸伤周围所有敌人，他弹出来，本体血少、伤害减半但跑得快。7秒后不管在不在挨打，下一台机甲都会造好。打爆机甲的时候别站在旁边。',
   i18n:{name:'Han Xiao', src:'The Legendary Mechanic',
-    desc:'Mech: he starts inside a 100-point mech (the square frame and gold shield bar). The moment it is destroyed it explodes, hitting every enemy nearby, and he ejects: fragile, half damage, but fast. Seven seconds later, under fire or not, the next mech is ready. Do not stand next to it when it breaks.'} });
+    desc:'Mech: he starts inside a 100-point mech (the gold shield bar is the mech). The moment it is destroyed it explodes, hitting every enemy nearby, and he ejects: fragile, half damage, but fast. Seven seconds later, under fire or not, the next mech is ready. Do not stand next to it when it breaks.'} });

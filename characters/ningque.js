@@ -36,9 +36,10 @@ registerSkill('thirteenArrows', {
   },
   draw(f, ctx, s){
     for(const a of f.sk.arrows){
-      const m=Math.hypot(a.vx,a.vy)||1, ux=a.vx/m, uy=a.vy/m;
-      ctx.strokeStyle='rgba(240,236,214,.95)'; ctx.lineWidth=3;
-      ctx.beginPath(); ctx.moveTo(a.x-ux*18,a.y-uy*18); ctx.lineTo(a.x,a.y); ctx.stroke();
+      const m=Math.hypot(a.vx,a.vy)||1, ux=a.vx/m, uy=a.vy/m, far=Math.min(1,a.d/300);
+      FX.beam(ctx, a.x-ux*(26+40*far), a.y-uy*(26+40*far), a.x, a.y, '255,225,140', 0.25+0.6*far, 3+4*far);      // 飞得越远光越亮（伤害也越高）
+      ctx.strokeStyle='rgba(150,110,65,1)'; ctx.lineWidth=2.6; ctx.beginPath(); ctx.moveTo(a.x-ux*22,a.y-uy*22); ctx.lineTo(a.x,a.y); ctx.stroke();
+      ctx.fillStyle='rgba(245,248,255,1)'; ctx.beginPath(); ctx.moveTo(a.x+ux*8,a.y+uy*8); ctx.lineTo(a.x-uy*4,a.y+ux*4); ctx.lineTo(a.x+uy*4,a.y-ux*4); ctx.closePath(); ctx.fill();
     }
     // 剩余箭数
     ctx.font='bold 11px sans-serif'; ctx.textAlign='left';

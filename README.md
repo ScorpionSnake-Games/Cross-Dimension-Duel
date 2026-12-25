@@ -40,7 +40,7 @@ Open **`index.html`** in any modern browser (double-click it), or just visit the
 ## ✨ Features / 功能
 
 - **85 heroes, 85 distinct mechanics, in three sets**: contact ram, sword volley, AoE lotus, melee sweep, self-heal, bind/DoT-spread, charge one-shot, self-shield + falling-peak stun, revolver + divination dodge, life-drain, chain lightning, execute, self-nova + scaling growth, summons, blink-strike + revive, whole-field rewind, skill-sealing silence, a 13-arrow limited quiver, a black-hole pull, random pills, HP-cost strikes, a telegraphed full-arena slash, and **mitosis** (a community-contributed pluggable mechanic). Set 2 adds cages, turrets, ground arrays, mines, decoys, leashes, delayed damage, stat theft, luck, hit-count shields and more. Each set has its own checkbox on the select screen, and switched-off sets are left out of the hero list, tournaments and the test lab.
-- **Tournament mode (🏆)**: a 32-hero single-elimination bracket that runs itself: 5 rounds, 31 matches, no byes. With more than 32 heroes enabled, each tournament draws 32 of them at random. Default seeding uses the counter-matchup matrix to make every pairing as close to 50/50 as possible. A drawn match is replayed once; if the replay is drawn too, whoever had more HP on the frame before both fell advances (random only if that is equal as well). When it ends, a **full bracket** is drawn on the result screen (losers struck through, byes marked, champion highlighted) and can be exported as a 2× PNG. Tick **Auto-record video** on the select screen and any match (a single 1v1, an NvN team fight or a whole tournament run) is captured straight from the canvas into a video file (short side 1080 px; MP4 where the browser can encode it, otherwise WebM) that downloads when the match or tournament ends. No screen recorder needed. **Turbo record** renders frame by frame as fast as the encoder allows (not in real time) and still produces a normal-speed 60 fps MP4; it is skipped automatically when a human is playing (control mode / local PvP). Every recorded match opens with a card that names both sides and gives each hero's skill in one line, and ends with a winner card (a champion card for tournaments), so the video explains itself.
+- **Tournament mode (🏆)**: a 32-hero single-elimination bracket that runs itself: 5 rounds, 31 matches, no byes. With more than 32 heroes enabled, each tournament draws 32 of them at random. Default seeding uses the counter-matchup matrix to make every pairing as close to 50/50 as possible. Round 1 never contains a Last Stand pairing, whichever seeding is used. A drawn match is replayed once; if the replay is drawn too, whoever had more HP on the frame before both fell advances (random only if that is equal as well). When it ends, a **full bracket** is drawn on the result screen (losers struck through, byes marked, champion highlighted) and can be exported as a 2× PNG. Tick **Auto-record video** on the select screen and any match (a single 1v1, an NvN team fight or a whole tournament run) is captured straight from the canvas into a video file (short side 1080 px; MP4 where the browser can encode it, otherwise WebM) that downloads when the match or tournament ends. No screen recorder needed. **Turbo record** renders frame by frame as fast as the encoder allows (not in real time) and still produces a normal-speed 60 fps MP4; it is skipped automatically when a human is playing (control mode / local PvP). Every recorded match opens with a card that names both sides and gives each hero's skill in one line, and ends with a winner card (a champion card for tournaments), so the video explains itself.
 - **Skill cooldown UI**: a ring around your controlled hero fills as the skill charges; green + "READY" when castable, with a seconds countdown.
 - **Team builder & NvN mix**: build each side from any mix of heroes (repeats and different heroes allowed), 1v1 up to large team fights.
 - **Control mode & local PvP**: drive a hero yourself (WASD + J), or **1v1 two-player local PvP** on one keyboard (P1 WASD+J / P2 arrows + /). Skills respect cooldown and are manual-only; basic attacks (e.g. Klein's revolver) stay automatic.
@@ -55,14 +55,18 @@ Open **`index.html`** in any modern browser (double-click it), or just visit the
 
 - **Segmented HP bars** (one notch = 20 HP), shield bars, **1×–8× speed**, pause, and a 60s timeout rule so no match stalls forever.
 - **Win-rate tracking**: stores only match count + wins (compact). Copy / export / import as JSON.
-- **Movement AI picked by results**: eleven movement styles (chase, kite, hit-and-run, stall, orbit, cautious, flank, dive, bait, hold-centre, guard), plus one fixed rule: against a charge-up executioner, a hero with nobody to hide behind goes all in. `js/aipick.js` records, for each hero, the style that measured best across all matchups; heroes not listed keep their default.
+- **Movement AI picked by results**: twelve movement styles (chase, kite, hit-and-run, stall, orbit, cautious, flank, dive, bait, hold-centre, guard, screen — hide behind the front-most ally or summon), plus one fixed rule: against a charge-up executioner, a hero with nobody to hide behind goes all in. `js/aipick.js` records, for each hero, the style that measured best across all matchups; heroes not listed keep their default.
+- **Free for all**: tick it and every hero picked on either side fights alone, up to 10 at once, on any map; the last one standing wins and the result page lists the full ranking. Works with keyboard control and local two-player too.
+- **Online brawl**: 2 to 10 players in one room, one hero each, everyone for themselves. Picks stay hidden until the match starts. Rooms can be public (listed, and joined by Quick match) or private (5-letter code only). Two modes: auto-battle, or every player controls their own hero. The server never simulates anything: it hands out one random seed and, in control mode, relays everyone's input on a fixed beat, so each device computes the same match. Players who leave mid-match are taken over by the AI. The host sets the rule for custom heroes, and the public room list shows it: auto-balanced (default; HP, then damage, is tuned until the hero wins about half its matches against the built-in roster, and heroes that stay too strong at the lowest setting are refused), not allowed, or no limits. Quick match never joins a no-limits room. Custom heroes are always labelled as custom next to their name, so they cannot pass for a built-in one.
+- **Same result in every browser**: during online matches the trigonometry is computed by the game's own code (`js/dmath.js`), because browsers disagree on the last digits of sin / cos / atan2. Checked on Chromium, Firefox and WebKit.
+- **Custom heroes**: the Custom heroes button opens a designer. Pick any built-in hero's mechanic as a template, then change the name, colour, emblem, size, speed, HP, the mechanic's numbers (each within half to double the template's value), the AI playstyle (twelve movement styles, with a button that tries them all and keeps the best), a few general traits (one revive, control immunity, dodge, damage reduction, regeneration, reflect, a cap on single-hit damage, crit chance) and the description. Auto-balance plays it against every built-in hero and tunes its HP multiplier towards a 50% win rate. Heroes are saved in the browser, can be downloaded as a `.hero.json` file and imported from one. A hero file is data only: it names a template and numbers, every field is checked on import, and nothing in it is executed. Custom heroes stay out of tournaments unless ticked in, and in online rooms their definitions travel with the team so the other side can run the same match.
 - **Phones and touch screens**: on a narrow screen the two team lists stack and open one at a time, the Start button stays pinned to the bottom, and control mode gets an on-screen stick and a skill button (two sets, one at each end of the phone, for local PvP).
 - **Map hazards are avoided**: on Searing Bounds the AI keeps off the electrified walls and circles inside them; on Lava Pit it routes around the lava pools instead of walking through, steps out if pushed in, and only cuts across when a fight has dragged past 30 seconds.
 - **Tournament draw weighting**: with more than 32 heroes enabled, earlier sets are favoured by default (each hero is twice as likely to be drawn as one from the next set); a checkbox makes the draw even.
 - **Online rooms (watch the same match)**: one player creates a room and gets a 4-letter code, the other joins; the host picks the left team and the map, the guest picks the right team, and both devices then play out the identical auto-battle. Nothing is streamed: only the teams, the map and a random seed are exchanged, and each side simulates with the same seed at a fixed timestep. Both players should use the same browser engine and game version; results are cross-checked at the end.
 - **Online rooms (play it)**: in a room the host can tick "play it": the host then controls Left's first hero and the guest controls Right's first, each on their own device (WASD or arrows + J, or the on-screen stick). The two browsers open a direct WebRTC link (the room mailbox only carries the handshake), send each other their input for every 1/60s step, and advance a step only when both inputs are in, so both still compute the same match. Input lands 4 steps (about 0.07s) late to absorb the network; if the direct link cannot be made, only the watch mode is available.
 - **Hero filter**: chips above the hero lists filter by set and by role (melee, ranged, summoner, scaling, control, tank).
-- **Underdog buff (1v1 only)**: some matchups are hard counters where one side never wins. `js/matchup.js` lists every 1v1 pairing whose measured win rate was under 20% and gives the weaker side an HP and damage multiplier, the smallest one that lifts it past 20% (capped at ×2.5). The target is 20/80, not an even fight, and a pairing never buffs both sides. The table is measured after the balance table and has to be rerun whenever balance, heroes or mechanics change. The buff is shown on the intro card and next to the health bar as "Last Stand ×N".
+- **Underdog buff (1v1 only)**: some matchups are hard counters where one side never wins. `js/matchup.js` holds one table per map, because the same pairing can go very differently on another map. It covers every 1v1 pairing whose measured win rate on that map was under 20% and gives the weaker side an HP and damage multiplier that brings it to about 20% (capped at ×2.5; pairings that cannot land near 20% are left alone). The target is 20/80, not an even fight, and a pairing never buffs both sides. The table is measured after the balance table and has to be rerun whenever balance, heroes or mechanics change. The buff is shown on the intro card and next to the health bar as "Last Stand ×N".
 - **Background music**: an original 150 BPM synth track generated live with the Web Audio API (no audio files), toggled from the top bar. It plays on the select screen and during live matches; recordings are video-only.
 - **Light / dark theme**: one icon (top-right) that shows the current state; dark by default, remembered once changed. The language follows the system language on first visit and is remembered once switched.
 - **Fits the window**: when the window is too short or narrow, the arena scales down proportionally so the whole field and the buttons stay on screen.
@@ -108,7 +112,7 @@ Open **`index.html`** in any modern browser (double-click it), or just visit the
 | 时宇 Shi Yu | 不科学御兽 Unscientific Beast Taming | One permanent pet that evolves the longer it lives |
 | 张衍 Zhang Yan | 大道争锋 Dao Contention | Counter window: reflects 100% of incoming damage |
 | 苏铭 Su Ming | 求魔 Beseech the Devil | Devil Mark: marked enemy takes +50% damage from ALL sources |
-| 江南 Jiang Nan | 帝尊 Di Zun | Aura: allies within radius deal +30% damage |
+| 江南 Jiang Nan | 帝尊 Di Zun | Aura: allies within radius deal +20% damage |
 | 方寒 Fang Han | 永生 Immortality | Eternal: max HP keeps growing all match |
 | 李越 Li Yue | 超时空穿越 Cross-Time Traveller | Time rewind: snaps HP & position back 4 seconds |
 | 古月方源 Fang Yuan | 蛊真人 Reverend Insanity | Spring Autumn Cicada: rewinds the WHOLE field 5→4→3→2→1s (5 uses), **reviving anyone who died in that window** and erasing summons/split cells that did not exist yet; he starts at 80% strength but his own +7%/s growth is never undone, and each use costs him 3% crit chance |
@@ -197,9 +201,8 @@ Per-unit fine-tuning fields: `speedMul`, `hpMul`, `contactCD`, `critChance` / `c
 **V2 (done):** 85 heroes / 85 mechanics in three sets · 8 maps (rect / circle / diamond / cross, obstacles, hazards, electrified bounds) · modular architecture · mixed NvN · archetype AI · crits & randomness · control mode & local PvP · skill-cooldown UI · EN/中 i18n · strength test lab.
 
 **V3 (next):**
-1. **Online multiplayer PvP**: needs a server + net-sync; a separate project.
-2. NvN / mixed-team balance pass (current tuning targets 1v1).
-3. Polish: skill SFX.
+1. NvN / mixed-team balance pass (current tuning targets 1v1).
+2. Polish: skill SFX.
 
 📄 **[`tech_debrief.md`](tech_debrief.md)**: retrospective on four design calls I got wrong, and what caught each one (geometry bug disguised as an AI bug · balance that had fitted itself to that bug · a metric that measured the wrong thing · reasoning that got "fun" backwards).
 📄 **[`技术复盘.md`](技术复盘.md)**: 同一篇复盘的中文版。
@@ -215,10 +218,15 @@ js/engine.js        ← 引擎：物理 / 循环 / 渲染 / AI / 伤害 / UI / �
 js/emblems.js       ← 角色图腾（纯 Canvas 矢量，零素材）
 js/balance.js       ← 平衡微调表：角色 id → 血量倍率（强度测试自动收敛得到）
 js/online.js        ← 联机房间：同步队伍、地图和随机种子，两边各自算出同一场
+js/rooms.js         ← 联机大乱斗：2 到 10 人的房间、公开列表、快速匹配
+js/dmath.js         ← 联机专用的三角函数：保证各家浏览器算得一模一样
+js/winrates.js      ← 提前打好的胜率表（锦标赛排签用），自动生成
 js/touch.js         ← 手机 / 触屏：选人界面折叠、操控模式的摇杆和技能键
+js/fx.js            ← 战斗特效：每个角色的装束、出手、命中、爆炸（只画，不影响胜负）
+js/custom.js        ← 自制角色：设计器、本机保存、导出 / 导入文件（只有数据，不执行代码）
 js/tags.js          ← 角色分类标签（选人界面的筛选用）
 js/aipick.js        ← 走位选择表：角色 id → 实测胜率最高的走位
-js/matchup.js       ← 逆风补偿表：1v1 里被完克的一方的血量和伤害倍率（自动测出来的）
+js/matchup.js       ← 逆风补偿表：1v1 里被完克的一方的血量和伤害倍率（每张地图一张，自动测出来的）
 js/bgm.js           ← 背景音乐：Web Audio 现场合成，零音频文件
 mechanics/*.js      ← 可插拔机制（如 mitosis 细胞分裂），用引擎钩子实现，不改引擎
 characters/*.js     ← 一个角色一个文件（数据 + 英文翻译 + 自己的技能实现）
@@ -282,4 +290,12 @@ registerMap({ id:'x', name:'名字', nameEn:'Name', w:400, h:600,
 
 ---
 
-*A hobby project. Characters and settings belong to their respective authors; skills here are heavily simplified, non-canonical interpretations for a toy game.*
+## 📜 License / 许可
+
+Copyright (C) 2026 Peilin Larry Zhong and Henry Zhong.
+
+The code and the original characters are free software under the **GNU General Public License, version 3** (see [`LICENSE`](LICENSE)). You may use, modify and share them; any version you distribute has to stay under the same license, with its source available. There is no warranty.
+代码和原创角色以 **GNU 通用公共许可证第 3 版（GPL-3.0）** 发布（见 [`LICENSE`](LICENSE)）。可以自由使用、修改和分享；你发布的任何改版都必须沿用同一许可证并公开源码。不提供任何担保。
+
+This is an unofficial fan-made hobby project. The names and settings of characters taken from published works belong to their respective authors and publishers and are not covered by the license above. Skills here are heavily simplified, non-canonical interpretations for a toy game.
+这是一个非官方的同人兴趣项目。出自已发表作品的角色，其名字和设定归各自的作者与版权方所有，不在上述许可证的范围内。这里的技能是为小游戏做的大幅简化，不代表原作设定。

@@ -23,6 +23,6 @@ registerSkill('execute', {
 registerHero({ id:'fangli', color:'#ff5a7a', emblem:'eye', name:'方里', src:'直死无限',
     size:'中', hp:'中', speed:'快', contact:'低', kiteDist:95,
     skill:{type:'execute', dmg:'高', range:'大', cd:1.5, threshold:0.35},
-    desc:'直死魔眼：锁定最近敌人，血量低于30%直接抹杀（穿盾无视护盾），否则造成中伤。专治残血。' ,
+    desc:'直死魔眼：锁定最近敌人，血量低于35%直接抹杀（穿盾无视护盾），否则造成高伤。专治残血。' ,
     i18n:{name:'Fang Li', src:'Infinite Death Perception',
-    desc:'Eyes of Death Perception: targets the nearest enemy: below 30% HP it is erased outright (pierces shields); otherwise deals moderate damage.'} });
+    desc:'Eyes of Death Perception: targets the nearest enemy: below 35% HP it is erased outright (pierces shields); otherwise it takes a heavy hit.'} });

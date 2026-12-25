@@ -25,6 +25,6 @@ registerSkill('berserk', {
 registerHero({ id:'luli', color:'#b8c6db', emblem:'dragon', name:'陆离', src:'不灭龙帝',
   size:'大', hp:'高', speed:'中', contact:'中',
   skill:{type:'berserk', dmg:'中', range:'中', cd:2.1, rage:0.3, knock:90},
-  desc:'银龙血脉·拉棺神力：血量越低伤害越高（最多+120%，撞击也算），命中还会把敌人震开。残血才是他的主场。',
+  desc:'银龙血脉·拉棺神力：血量越低伤害越高（最多+30%，撞击也算），命中还会把敌人震开。残血才是他的主场。',
   i18n:{name:'Lu Li', src:'Immortal Dragon Emperor',
-    desc:'Silver Dragon bloodline: the lower his HP the harder he hits (up to +120%, ramming included), and strikes knock enemies back. He is strongest near death.'} });
+    desc:'Silver Dragon bloodline: the lower his HP the harder he hits (up to +30%, ramming included), and strikes knock enemies back. He is strongest near death.'} });
