@@ -995,6 +995,7 @@ function update(dt){
     const d=f.c.def;
     if(d && d.tickAlways) d.tickAlways(f, dt, f.c.skill);
   }
+  if(typeof shapeshifterStep==='function') shapeshifterStep(dt);   // 百变怪：每5秒换一个形态
   // --- 投掷物（火莲/暗器）---
   updateProjectiles(dt);
   // --- 御剑激射 ---

@@ -7,7 +7,7 @@ const BALANCE_HP={
   luangu:0.759, duncan:0.901, lindong:0.911, zhangyan:1.011, xiaoyan:0.98, mengchuan:0.937,
   myers:0.955, tengqingshan:0.982, chenchangsheng:0.982, klein:1.054, tianyan:0.982, drcell:1.045,
   fanxian:1.027, chufeng:1.141, xueying:1.16, xuqian:1.224, handong:1.224, jishi:1.213,
-  xuqing:1.201, zhongyue:1.151, yichen:1.1, shiyu:1.36, qinyu:1.213, lusheng:1.161,
+  xuqing:1.201, zhongyue:1.151, yichen:0.902, yichen2:1.1, shiyu:1.36, qinyu:1.213, lusheng:1.161,
   weihe:1.181, panyue:1.291, liyao:1.313, songshuhang:1.183, guchensha:1.256, baixiaochun:1.202,
   qinwentian:1.29, lichangshou:1.323, yefan:1.244, mengqi:1.222, liyue:1.179, fangli:1.296,
   menghao:1.318, chennan:1.241, suming:1.318, liqiye:1.6, fangping:1.26, linming:1.327,
