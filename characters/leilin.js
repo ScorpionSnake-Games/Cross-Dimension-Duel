@@ -1,6 +1,5 @@
 // characters/leilin.js  雷林·法雷尔《巫界术士》芯片分析：把对手扫描透了再打
 registerSkill('chipScan', {
-  rewind:['scan'],            // 被春秋蝉回溯时，这些状态一起倒流
   ai:'kite', beamColor:'120,255,190',
   init:(s)=>s.cd*0.4,
   state:()=>({scan:new Map()}),

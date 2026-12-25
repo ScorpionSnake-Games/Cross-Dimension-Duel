@@ -1,6 +1,5 @@
 // characters/lvshu.js —— 吕树《大王饶命》负面情绪值：打人和挨打都攒，攒够换果实
 registerSkill('grudge', {
-  rewind:['pts','fruit'],            // 被春秋蝉回溯时，这些状态一起倒流
   ai:'chase', beamColor:'255,170,200',
   init:(s)=>s.cd,
   state:()=>({pts:0, last:null, fruit:{dmg:0,spd:0}, base:null, labelT:0, label:null, pop:[]}),

@@ -43,6 +43,6 @@ registerSkill('orbitSwords', {
 registerHero({ id:'jining', color:'#5ec8e8', emblem:'sword', name:'纪宁', src:'莽荒纪',
     size:'中', hp:'中', speed:'中', contact:'低',
     skill:{type:'orbitSwords', count:6, dmg:'低', orbitR:50, orbitTime:1.6, regenTime:1.35},
-    desc:'六剑环绕蓄力，攒满后一齐御剑齐射最近敌人（单发低伤，胜在六发追踪覆盖），打空后重新生成再射。' ,
+    desc:'终极剑道：六剑环绕蓄力，攒满后一齐御剑齐射最近敌人（单发低伤，胜在六发追踪覆盖），打空后重新生成再射。' ,
     i18n:{name:'Ji Ning', src:'Desolate Era',
-    desc:'Six orbiting swords charge up, then volley-fire homing blades at the nearest enemy (low each, six shots cover), regenerate and fire again.'} });
+    desc:'Ultimate Sword Dao: six orbiting swords charge up, then volley-fire homing blades at the nearest enemy (low each, six shots cover), regenerate and fire again.'} });

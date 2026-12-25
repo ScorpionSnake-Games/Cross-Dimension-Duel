@@ -14,7 +14,7 @@ registerSkill('petEvolve', {
     if(!alive && f.sk.t<=0){
       const p=new Fighter(PET, f.team, f.x+30, f.y+20);
       p.isSummon=true;                      // 不计入胜负判定
-      p.owner=f; p.bornAt=battleT;          // 记在宠物身上：全场回溯后还能认回主人、按它自己的年龄进化
+      p.owner=f; p.bornAt=battleT;          // 记在宠物身上，按它自己的年龄进化
       f.sk.pet=p; fighters.push(p);
       f.sk.t=s.respawnCD;
     }
@@ -29,7 +29,7 @@ registerSkill('petEvolve', {
     }
     // —— 进化：宠物随存活时间变强；指令期间额外暴走 ——
     if(f.sk.pet && f.sk.pet.alive()){
-      const age=battleT-(f.sk.pet.bornAt||0);
+      const age=battleT-(f.sk.pet.bornAt||0)-(f.sk.pet.rew||0);
       const g=1+Math.min(s.evoMax, age*s.evoRate);
       const burst=(f.sk.cmdT>0)? s.cmdMul : 1;
       f.sk.pet.dmgMult=g*burst;
@@ -37,11 +37,6 @@ registerSkill('petEvolve', {
       f.sk.pet.speed=tier('speed','快')*((f.sk.cmdT>0)?1.35:1);
       f.sk.pet.r=tier('size','小')*Math.min(1.5, g);
     }
-  },
-  // 全场回溯（春秋蝉）之后：重新认领此刻活着的那只契约兽，保证永远只有一只
-  onRewind(f, s){
-    const mine=fighters.filter(u=>u.owner===f && u.isSummon && u.alive());
-    if(mine.length){ f.sk.pet=mine[0]; for(let i=1;i<mine.length;i++) mine[i].hp=0; }
   },
   draw(f, ctx, s){
     // 与宠物的契约连线；暴走时变红加粗

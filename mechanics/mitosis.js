@@ -73,11 +73,6 @@ registerMechanic('mitosis', {
     return true;   // 已接管掉血（含分裂），引擎不再重复扣血
   },
 
-  // 全场回溯（春秋蝉）用：菌落的分裂进度要和血量一起倒回去，
-  // 否则血回满了、分裂次数却已用光，之后再也不分裂
-  snap(f, p){ return f.colony ? { dmg:f.colony.dmg, used:f.colony.splitsUsed } : undefined; },
-  restore(f, st, p){ if(f.colony && st){ f.colony.dmg=st.dmg; f.colony.splitsUsed=st.used; } },
-
   draw(f, ctx, p){
     // 细胞膜微光：血越满越亮，一堆细胞里看得出谁厚
     const frac = Math.max(0, Math.min(1, f.hp / (f.maxHp || 100)));

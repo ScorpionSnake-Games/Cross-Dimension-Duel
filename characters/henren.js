@@ -1,7 +1,6 @@
 // characters/henren.js  狠人大帝《遮天》吞天魔功：场上敌人掉的每一滴血，都有一份进了她的罐子
 registerSkill('devourHeaven', {
   ai:'chase', beamColor:'200,140,255', init:(s)=>s.cd*0.5, state:()=>({seen:new Map(), eaten:0}),
-  rewind:['eaten'],            // 被春秋蝉回溯时，这些状态一起倒流
   cd:(f,s)=>({t:f.sk.t, total:s.cd}),
   badges:(s,L,T)=>[L('吞噬本源','Devours essence'), L('敌人掉血她变强','Grows as enemies bleed')],
   tick(f, dt, s){

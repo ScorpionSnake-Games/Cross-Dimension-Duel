@@ -17,7 +17,6 @@ registerSkill('ghostRealm', {
       if(q>lim){ u.x=d.x+dx/q*lim; u.y=d.y+dy/q*lim; }
     }
   },
-  onRewind(f, s){ this.close(f); },
   tick(f, dt, s){
     const k=f.sk;
     if(k.beam){ k.beam.t-=dt; if(k.beam.t<=0) k.beam=null; }

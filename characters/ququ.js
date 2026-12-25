@@ -3,7 +3,6 @@ registerSkill('ququSplit', {
   ai:'chase', beamColor:'235,225,150',
   init:(s)=>s.cd,
   state:()=>({splitT:1.5}),
-  rewind:['splitT'],                     // 春秋蝉回溯时，分裂倒计时也一起倒流
   badges:(s,L,T)=>[L('每'+s.splitEvery+'秒分裂','Splits every '+s.splitEvery+'s'), L('最多'+s.cap+'个','Up to '+s.cap), L('分裂不扣血','Split keeps HP')],
   tickAlways(f, dt, s){
     if(!f.alive()) return;

@@ -3,6 +3,17 @@
 const EMBLEMS = {
   // 基石：方岩
   rock(c,r){ c.beginPath(); c.rect(-r*.55,-r*.5,r*1.1,r); c.fill(); },
+  // 苏铭：烛火
+  candle(c,r){ c.fillRect(-r*.24,-r*.05,r*.48,r*.95); c.fillRect(-r*.6,r*.78,r*1.2,r*.18);
+    c.beginPath(); c.moveTo(0,-r); c.quadraticCurveTo(r*.42,-r*.38,0,-r*.14); c.quadraticCurveTo(-r*.42,-r*.38,0,-r); c.fill(); },
+  // 石昊：他我（两个交叠的圆，一虚一实）
+  twin(c,r){ c.beginPath(); c.arc(-r*.28,0,r*.52,0,6.283); c.fill(); c.beginPath(); c.arc(r*.36,0,r*.55,0,6.283); c.stroke(); },
+  // 林雷：地火水风四系（方块、三角、水滴、风旋）
+  elements(c,r){ const k=r*.52, q=r*.36;
+    c.fillRect(-k-q,-k-q,q*2,q*2);
+    c.beginPath(); c.moveTo(k,-k-q*1.2); c.lineTo(k+q*1.15,-k+q); c.lineTo(k-q*1.15,-k+q); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(-k,k-q*1.4); c.quadraticCurveTo(-k+q*1.7,k+q*1.1,-k,k+q*1.1); c.quadraticCurveTo(-k-q*1.7,k+q*1.1,-k,k-q*1.4); c.fill();
+    c.beginPath(); c.arc(k,k,q,0.4,5.2); c.stroke(); c.beginPath(); c.arc(k,k,q*.4,0,6.283); c.fill(); },
   // 纪宁：六剑环
   sword(c,r){ for(let i=0;i<6;i++){ const a=i*Math.PI/3;
     c.beginPath(); c.moveTo(Math.cos(a)*r*.3,Math.sin(a)*r*.3);

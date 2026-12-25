@@ -1,6 +1,5 @@
 // characters/weihe.js  魏合《十方武圣》破境珠：珠子攒满就破一次境，属性整体跳一截
 registerSkill('breakBead', {
-  rewind:['charge','breaks'],            // 被春秋蝉回溯时，这些状态一起倒流
   ai:'chase', beamColor:'255,190,110',
   init:(s)=>s.cd*0.5,
   state:()=>({charge:0, breaks:0, flash:0}),

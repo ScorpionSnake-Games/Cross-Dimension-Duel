@@ -1,6 +1,5 @@
 // characters/huaishi.js  槐诗《天启预报》深渊烈日：一轮烈日升起，焚尽场上的一切敌人
 registerSkill('abyssSun', {
-  rewind:['age'],            // 被春秋蝉回溯时，这些状态一起倒流
   ai:'chase', beamColor:'255,170,80',
   init:(s)=>s.cd*0.5,
   state:()=>({age:0}),

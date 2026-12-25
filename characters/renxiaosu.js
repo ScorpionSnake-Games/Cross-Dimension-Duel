@@ -1,6 +1,5 @@
 // characters/renxiaosu.js  任小粟《第一序列》精神宫殿：脑子里的宫殿不停发任务，做完一个就永久加一项属性
 registerSkill('palace', {
-  rewind:['task','prog','done'],            // 被春秋蝉回溯时，这些状态一起倒流
   ai:'chase', beamColor:'230,200,140',
   init:(s)=>s.cd*0.5,
   state:()=>({task:null, prog:0, done:0, last:0, labelT:0, label:null}),

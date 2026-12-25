@@ -7,8 +7,9 @@ registerSkill('rewind', {
   tick(f, dt, s){
     // 持续记录快照（位置 + 血量），只保留最近 back 秒
     if(!f.sk.snaps) f.sk.snaps=[];
-    f.sk.snaps.push({t:battleT, x:f.x, y:f.y, hp:f.hp});
-    while(f.sk.snaps.length && battleT - f.sk.snaps[0].t > s.back) f.sk.snaps.shift();
+    const now=battleT-(f.rew||0);                    // 自己的钟：被别人全场倒流时跟着拨回去
+    f.sk.snaps.push({t:now, x:f.x, y:f.y, hp:f.hp});
+    while(f.sk.snaps.length && now - f.sk.snaps[0].t > s.back) f.sk.snaps.shift();
 
     if(f.sk.beam){ f.sk.beam.t-=dt; if(f.sk.beam.t<=0) f.sk.beam=null; }
     if(f.sk.flash>0) f.sk.flash-=dt;

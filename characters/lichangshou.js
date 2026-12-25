@@ -39,7 +39,6 @@ registerSkill('paperman', {
     }
   },
   // 全场回溯之后重新清点自己的纸人
-  onRewind(f, s){ f.sk.mine=fighters.filter(u=>u.owner===f && u.id==='paperman' && u.alive()); },
   draw(f, ctx, s){
     for(const c of f.sk.clouds){ const a=Math.min(1,c.t/0.5);
       ctx.beginPath(); ctx.arc(c.x,c.y,s.cloudR,0,6.283);

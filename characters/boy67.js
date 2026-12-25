@@ -2,7 +2,6 @@
 registerSkill('sixtySeven', {
   ai:'chase', beamColor:'255,220,90',
   state:(s)=>({count:0, ct:s.every, ray:null}),
-  rewind:['count','ct'],                 // 春秋蝉回溯时，计数和倒计时一起倒流
   badges:(s,L,T)=>[L('受伤固定67','Takes exactly 67/hit'), L('每1秒计数+1','Count +1 every 1s'), L('6免伤·7闪单体+光束','6: immune · 7: dodge + beam')],
   tickAlways(f, dt, s){
     if(!f.alive()) return;

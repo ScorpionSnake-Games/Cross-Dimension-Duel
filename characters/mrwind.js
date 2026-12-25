@@ -1,7 +1,6 @@
 // characters/mrwind.js  风先生 Mr. Wind（原创·哈利）越跑越快，撞进去多深就多疼
 registerSkill('gale', {
   ai:'chase', init:(s)=>0, state:()=>({v0:0, idle:0}),
-  rewind:['v0'],            // 被春秋蝉回溯时，这些状态一起倒流
   badges:(s,L,T)=>[L('每秒加速','Speeds up every second'), L('撞多深疼多少','Damage by depth')],
   tick(f, dt, s){
     // 由人操控时：一直绕着跑不撞人就能白攒速度，所以 4 秒没碰到敌人就先不加速，撞上了再接着加。电脑操控的不受影响

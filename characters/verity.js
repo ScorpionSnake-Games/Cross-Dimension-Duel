@@ -47,7 +47,6 @@ registerSkill('verityGift', {
   ai:'chase', beamColor:'245,210,70',
   init:(s)=>s.cd,
   state:(s)=>({gifts:0, ct:0, lives:0, horror:false, giftFx:0, giftTextT:0, lastGift:null, lastGiftType:null}),
-  rewind:['gifts','ct','lives','horror'],          // 被春秋蝉回溯时，礼物进度和复活次数一起倒流
   badges:(s,L,T)=>[L('每5秒送礼','Gift every 5s'), L('每礼随机三选一：+20%伤害 / +25%生命 / +20%速度','Each gift: random +20% dmg / +25% HP / +20% speed'), L('3礼后变成恐怖形态','Horror form after 3 gifts')],
   canRevive(f,s){ return (f.sk.lives||0)>0; },
   onRevive(f,s){ if(f.sk.lives>0) f.sk.lives--; },

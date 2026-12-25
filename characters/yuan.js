@@ -1,7 +1,6 @@
 // characters/yuan.js  元《雪鹰领主》列元术：一道攻击列成好几道，打得越久列得越多
 registerSkill('lieyuan', {
   ai:'kite', beamColor:'170,200,255', init:(s)=>s.cd*0.5, state:()=>({n:2, grow:0, shots:[]}),
-  rewind:['n','grow'],            // 被春秋蝉回溯时，这些状态一起倒流
   cd:(f,s)=>({t:f.sk.t, total:s.cd}),
   badges:(s,L,T)=>[L('最多'+s.max+'列','Up to '+s.max+' rows'), `${L('伤害','Dmg')} ${T(s.dmg)}`],
   tick(f, dt, s){

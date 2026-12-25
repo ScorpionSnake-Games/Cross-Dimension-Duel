@@ -1,6 +1,5 @@
 // characters/lusheng.js  路胜《极道天魔》深蓝加点：开局属性很低，每 0.1 秒随机给一项属性加一点，没有上限
 registerSkill('deepBlue', {
-  rewind:['acc','pts','dmg','range','atkCD','n'],            // 被春秋蝉回溯时，这些状态一起倒流
   ai:'chase', beamColor:'90,150,255',
   init:(s)=>0.6,
   state:()=>({acc:0, pts:0, dmg:0, range:0, atkCD:0, n:{hp:0,aspd:0,move:0,dmg:0,crit:0,range:0}}),

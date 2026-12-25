@@ -1,7 +1,6 @@
 // characters/luangu.js  乱古大帝《遮天》屡败屡战：开局全场最弱，但每隔几秒攒一次复活，倒下、爬起来、变强，没有上限
 registerSkill('defiant', {
   ai:'chase', beamColor:'255,180,90', init:(s)=>s.cd*0.5, state:()=>({lives:1, acc:0, rises:0, flash:0}),
-  rewind:['lives','acc','rises'],            // 被春秋蝉回溯时，这些状态一起倒流
   cd:(f,s)=>({t:Math.max(0,s.every-f.sk.acc), total:s.every}),
   badges:(s,L,T)=>[L('每'+s.every+'秒攒一次复活','+1 revive / '+s.every+'s'), L('越败越强','Stronger each fall')],
   canRevive(f, s){ return f.sk.lives>0; },

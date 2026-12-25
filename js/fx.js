@@ -51,6 +51,26 @@ const FX=(function(){
     let px=x0, py=y0; for(let i=1;i<=n;i++){ const u=i/n, j=sin(u*7+T()*14+sd)*min(12,d*0.12)*sin(u*PI); const x=x0+dx*u-dy/d*j, y=y0+dy*u+dx/d*j; line(c,px,py,x,y,rgba(col,al),max(1.2,w*(1-u*0.75))); px=x; py=y; } c.lineCap='butt'; }
   function snow(c,x,y,r,col,al,rot){ c.strokeStyle=rgba(col,al); c.lineWidth=1.3; c.beginPath(); for(let i=0;i<3;i++){ const a=rot+i*PI/3; c.moveTo(x-cos(a)*r,y-sin(a)*r); c.lineTo(x+cos(a)*r,y+sin(a)*r); } c.stroke(); }
   function slip(c,x,y,a,w,h,al,col){ at(c,x,y,a,()=>{ c.fillStyle=rgba('250,240,205',al); c.fillRect(-w/2,-h/2,w,h); c.strokeStyle=rgba(col||'200,60,40',al); c.lineWidth=1; c.beginPath(); c.moveTo(0,-h*0.34); c.lineTo(0,h*0.34); c.moveTo(-w*0.25,-h*0.12); c.lineTo(w*0.25,-h*0.12); c.moveTo(-w*0.25,h*0.14); c.lineTo(w*0.25,h*0.14); c.stroke(); }); }
+  /* 地火水风（林雷）。orb：一小团元素；element：一道从 1 打到 2 的元素冲击，前三分之一时间冲过去，之后在落点散开 */
+  const ELC=['196,142,84','255,104,46','70,160,255','150,240,205'];
+  function orb(c,k,x,y,r,al){ const col=ELC[k], t=T();
+    if(k===0){ at(c,x,y,t*1.5,()=>poly(c,[[r,0],[r*0.35,r*0.85],[-r*0.7,r*0.6],[-r,-r*0.2],[-r*0.2,-r*0.95],[r*0.7,-r*0.6]],rgba(col,al),rgba('92,62,34',al),1.2)); }
+    else if(k===1){ flame(c,x,y+r*0.7,-PI/2+sin(t*9)*0.2,r*2.5,r*0.85,col,al); }
+    else if(k===2){ disc(c,x,y,r*0.95,rgba(col,al*0.85)); disc(c,x-r*0.3,y-r*0.3,r*0.32,rgba('255,255,255',al*0.9)); ring(c,x,y,r*(1.15+0.15*sin(t*8)),rgba(col,al*0.5),1.2); }
+    else for(let i=0;i<3;i++) ring(c,x,y,r*(0.45+i*0.33),rgba(col,al*(1-i*0.22)),1.7,t*9+i*1.9,t*9+i*1.9+3.6); }
+  function element(c,b){ const p=1-b.t/b.d, q=min(1,p*3), al=p<0.4?1:1-(p-0.4)/0.6, k=b.el, col=ELC[k], dx=b.x2-b.x1, dy=b.y2-b.y1, d=Math.hypot(dx,dy)||1, a=Math.atan2(dy,dx), nx=-dy/d, ny=dx/d, sd=(b.x2+b.y2)|0, hx=b.x1+dx*q, hy=b.y1+dy*q, n=max(3,Math.round(d/15));
+    if(k===0){                                             // 地：一排石刺顺着地面顶过去
+      for(let i=0;i<=n;i++){ const u=i/n; if(u>q) break; const s=(i%2?1:-1), h=15+hs(sd,i)*14, w=5.5+hs(sd,i+9)*3, x=b.x1+dx*u+nx*s*4, y=b.y1+dy*u+ny*s*4, g=a+s*(0.9+hs(sd,i+20)*0.5); at(c,x,y,g,()=>poly(c,[[h,0],[-2,-w],[-2,w]],rgba(col,al),rgba('92,62,34',al),1.2)); } }
+    else if(k===1){                                        // 火：一条火龙卷过去
+      c.lineCap='round'; line(c,b.x1,b.y1,hx,hy,rgba(col,al*0.28),13); line(c,b.x1,b.y1,hx,hy,rgba('255,190,90',al*0.75),4.5); c.lineCap='butt';
+      for(let i=0;i<=n;i++){ const u=i/n; if(u>q) break; const s=(i%2?1:-1); flame(c,b.x1+dx*u,b.y1+dy*u,a+s*(0.7+0.3*sin(T()*20+i)),15+hs(sd,i)*10,4.5,col,al); } }
+    else if(k===2){                                        // 水：两股水流绞在一起
+      for(const s of [1,-1]){ c.strokeStyle=rgba(s>0?col:'165,220,255',al); c.lineWidth=s>0?5:2.6; c.lineCap='round'; c.beginPath(); for(let i=0;i<=n*2;i++){ const u=i/(n*2)*q, w=sin(u*d*0.075-T()*18)*8*s*sin(min(1,u*1.0)*PI*0.94+0.1); const x=b.x1+dx*u+nx*w, y=b.y1+dy*u+ny*w; i?c.lineTo(x,y):c.moveTo(x,y); } c.stroke(); c.lineCap='butt'; } }
+    else for(let i=0;i<3;i++){                             // 风：三道风刃一前一后切过去
+      const u=max(0,min(1,q-i*0.13)); crescent(c,b.x1+dx*u,b.y1+dy*u,a,17-i*2.5,2.1,8,col,al*(1-i*0.24)); line(c,b.x1+nx*(i-1)*6,b.y1+ny*(i-1)*6,hx+nx*(i-1)*6,hy+ny*(i-1)*6,rgba(col,al*0.4),1.2); }
+    if(q>=1){ const u=(p-0.333)/0.667, r=30+24*u;            // 落点散开（从球边开始，不被球挡住）
+      ring(c,b.x2,b.y2,r,rgba(col,(1-u)*0.9),4*(1-u)+0.6); for(let i=0;i<5;i++){ const g=hs(sd,i+40)*TAU; orb(c,k,b.x2+cos(g)*r,b.y2+sin(g)*r,7*(1-u)+1,1-u); }
+      if(b.all){ ring(c,b.x2,b.y2,34+46*u,rgba('176,120,255',1-u),6*(1-u)+1); for(let i=0;i<4;i++){ const g=i*PI/2+u*2; orb(c,i,b.x2+cos(g)*(34+40*u),b.y2+sin(g)*(34+40*u),11*(1-u)+1,1-u); } } } }      // 四系齐了：鸿蒙紫气
   function lotus(c,x,y,r,rot,al){ for(let k=0;k<2;k++) for(let i=0;i<8;i++) flame(c,x,y,rot*(k?-1:1)+i*TAU/8+k*0.39,r*(k?0.75:1.15),r*0.26,k?'255,205,90':'255,90,45',al); disc(c,x,y,r*0.28,rgba('255,250,215',al)); }
 
   /* ---------- 粒子 ---------- */
@@ -110,7 +130,7 @@ const FX=(function(){
   /* ---------- 每个机制用哪种出手特效（颜色默认取它的 beamColor）---------- */
   const HIT={ skyChain:'chain', shackles:'punch', spiritFire:'flame', execute:'deathline', qixue:'punch', chronoCicada:'slash', enshrine:'paper', prison:'tentacle', mecha:'cannon', devourHeaven:'drain', abyssSun:'flame', spiritShock:'ripple',
     chipScan:'beam', paperman:'dart', painPower:'claw', spearThrust:'spear', crystalArmor:'ice', rewind:'rift', defiant:'flame', berserk:'claw', chargeNuke:'nuke', deepBlue:'punch', grudge:'stick', seal:'rune', gale:'ripple', goldenBody:'punch',
-    slasher:'knife', astralGuard:'star', meteorTear:'star', palace:'slash', groupChat:'slash', mark:'rune', hiddenForce:'punch', deduce:'ripple', blink:'dash', breakBead:'punch', williamCells:'tentacle', wushiBell:'punch', heartDomain:'spear',
+    slasher:'knife', astralGuard:'star', meteorTear:'star', palace:'slash', groupChat:'slash', mark:'flame', hiddenForce:'punch', deduce:'ripple', blink:'dash', breakBead:'punch', williamCells:'tentacle', wushiBell:'punch', heartDomain:'spear',
     fortune:'slash', lingeringPoison:'ghost', ghostRealm:'claw', painChain:'slash', prophet:'beam', originWill:'ripple', spacetime:'rift', soulDevour:'stick', counter:'ripple', drain:'drain', geneLock:'claw' };
   const HCOL={ chargeNuke:'190,120,255' };
   Object.assign(HIT,{ deathMark:'deathline', ququSplit:'punch', sixtySeven:'sky', verityGift:'star', trueMichael:'knife', sigmaMan:'beam' });   // 我们的五个原创/重做机制也套用同一套出手特效
@@ -172,7 +192,7 @@ const FX=(function(){
     painPower(c,f){ const k=1-f.hp/f.maxHp; for(let i=0;i<9;i++){ const g=i*TAU/9+0.2, L=6+k*15+2*sin(T()*8+i); poly(c,[[f.x+cos(g-0.16)*f.r,f.y+sin(g-0.16)*f.r],[f.x+cos(g)*(f.r+L),f.y+sin(g)*(f.r+L)],[f.x+cos(g+0.16)*f.r,f.y+sin(g+0.16)*f.r]],rgba('190,20,35',.6+0.35*k)); } },
     devour(c,f){ for(let k=0;k<3;k++){ c.strokeStyle='rgba(140,125,255,.75)'; c.lineWidth=2.4; c.beginPath(); for(let i=0;i<=10;i++){ const g=-T()*3+k*2.094+i*0.16, q=f.r+15-i*1.5; i?c.lineTo(f.x+cos(g)*q,f.y+sin(g)*q):c.moveTo(f.x+cos(g)*q,f.y+sin(g)*q); } c.stroke(); } },
     nineDragons(c,f){ for(let k=0;k<3;k++){ const g=T()*1.3+k*2.094; dragon(c,Array.from({length:7},(_,i)=>[f.x+cos(g-0.7+i*0.12)*(f.r+9+2*sin(i+T()*5)),f.y+sin(g-0.7+i*0.12)*(f.r+9+2*sin(i+T()*5))]),5,.85); } },
-    chain(c,f){ for(let i=0;i<3;i++){ const g=Math.floor(T()*12)*1.7+i*2.1; bolt(c,f.x+cos(g)*f.r,f.y+sin(g)*f.r,f.x+cos(g+0.5)*(f.r+15),f.y+sin(g+0.5)*(f.r+15),'150,215,255',.8,i,1.3); } },
+    chain(c,f){ for(let i=0;i<4;i++){ const g=T()*1.8+i*PI/2, R=f.r+12, on=(f.sk.el||0)===i, x=f.x+cos(g)*R, y=f.y+sin(g)*R; orb(c,i,x,y,on?7.5:5,on?1:0.72); } },      // 四系分身绕身，亮的那个是下一发
     spearThrust(c,f,s,a){  },
     pierce(c,f){ for(let i=0;i<7;i++){ const u=(T()*0.4+i/7)%1; disc(c,f.x+sin(i*2.1+T())*f.r,f.y+f.r-u*(f.r*2+20),5*(1-u)+2,rgba('60,60,78',.55*(1-u))); } ring(c,f.x,f.y,f.r+5,'rgba(235,220,160,.4)',1.6); },
     rewind(c,f){ ring(c,f.x,f.y,f.r+9,'rgba(110,245,255,.55)',1.6); for(let i=0;i<12;i++){ const g=i*TAU/12; line(c,f.x+cos(g)*(f.r+6),f.y+sin(g)*(f.r+6),f.x+cos(g)*(f.r+9),f.y+sin(g)*(f.r+9),'rgba(150,250,255,.9)',i%3?1.2:2.4); } for(const [v,L] of [[-3,8],[-0.5,5]]){ const g=T()*v; disc(c,f.x+cos(g)*(f.r+9),f.y+sin(g)*(f.r+9),L*0.45,'rgba(200,255,255,.95)'); } },
@@ -193,9 +213,10 @@ const FX=(function(){
     astralGuard(c,f){ orbit(f,7,f.r+18,0.3,(x,y,g,i)=>star(c,x,y,2+hs(i,1)*1.6,'190,205,255',.45+0.4*sin(T()*4+i),g,4)); },
     meteorTear(c,f){ for(let i=0;i<4;i++){ const u=(T()*0.55+i*0.25)%1, g=i*1.6, x=f.x+cos(g)*(f.r+12)+18*(1-u)-9, y=f.y+sin(g)*(f.r+12)-22*(1-u)+11, al=sin(u*PI); line(c,x+9,y-11,x,y,rgba('155,235,205',.7*al),1.8); disc(c,x,y,2.4,rgba('235,255,245',al)); } },
     palace(c,f){ const y=f.y-f.r*0.55, r=f.r; c.fillStyle='rgba(180,130,55,.9)'; c.beginPath(); c.moveTo(f.x-r*1.6,y+3); c.quadraticCurveTo(f.x-r*0.8,y-r*0.3,f.x,y-r*1.0); c.quadraticCurveTo(f.x+r*0.8,y-r*0.3,f.x+r*1.6,y+3); c.closePath(); c.fill(); for(const k of [-1,1]){ c.fillRect(f.x+k*r*1.2-2.5,y+2,5,r*1.5); } },
-    regen(c,f){ for(let i=0;i<12;i++){ const g=i*TAU/12+T()*0.5; flame(c,f.x+cos(g)*(f.r-1),f.y+sin(g)*(f.r-1),g,9+4*sin(T()*6+i*2),4.5,'255,190,60',.8); } },
+    otherSelf(c,f){ for(let i=0;i<3;i++) ring(c,f.x,f.y,f.r+4+i*4+2*sin(T()*6+i),rgba('255,225,140',.75-i*0.22),1.6,T()*(i%2?-3:3)+i,T()*(i%2?-3:3)+i+4.2); },
+    selfDharma(c,f){ for(let i=0;i<12;i++){ const g=i*TAU/12+T()*0.5; flame(c,f.x+cos(g)*(f.r-1),f.y+sin(g)*(f.r-1),g,9+4*sin(T()*6+i*2),4.5,'255,190,60',.8); } },
     petEvolve(c,f){ const p=f.sk.pet; if(p&&p.alive()&&f.sk.cmdT>0) rune(c,p.x,p.y,p.r+12,'255,120,90',.7,T()*3,5); ring(c,f.x,f.y,f.r+6,'rgba(158,224,77,.55)',2,T()*1.5,T()*1.5+4); },
-    mark(c,f){ rune(c,f.x,f.y,f.r+10,'190,70,230',.6,-T()*0.9,6); },
+    mark(c,f){ rune(c,f.x,f.y,f.r+10,'190,70,230',.4,-T()*0.9,6); orbit(f,3,f.r+11,0.8,(x,y)=>{ c.fillStyle='rgba(245,232,205,.95)'; c.fillRect(x-2,y-2,4,8); flame(c,x,y-2,-PI/2+0.15*sin(T()*9+x),11,3.2,'255,130,55',.95); }); },
     entangle(c,f){ for(let i=0;i<6;i++){ const g=i*TAU/6+0.2*sin(T()*2+i); vine(c,f.x+cos(g)*f.r*0.8,f.y+sin(g)*f.r*0.8,f.x+cos(g+0.5)*(f.r+14),f.y+sin(g+0.5)*(f.r+14),.9,i); } },
     hiddenForce(c,f){ for(let i=0;i<3;i++){ const g=T()*1.8+i*2.094; ring(c,f.x,f.y,f.r+5+i*3,'rgba(230,195,150,.6)',2.2,g,g+1.3); } },
     deduce(c,f){ at(c,f.x,f.y,T()*0.35,()=>{ for(let i=0;i<8;i++){ c.rotate(TAU/8); for(let k=0;k<3;k++){ const y=f.r+5+k*3.6; c.strokeStyle='rgba(205,222,250,.85)'; c.lineWidth=1.7; c.beginPath(); if((i>>k)&1){ c.moveTo(-5,y); c.lineTo(5,y); } else { c.moveTo(-5,y); c.lineTo(-1.4,y); c.moveTo(1.4,y); c.lineTo(5,y); } c.stroke(); } } }); },
@@ -323,5 +344,5 @@ const FX=(function(){
     const col=ty==='turretShot'?'120,225,255':'255,205,90'; line(c,b.x-ux*18,b.y-uy*18,b.x,b.y,rgba(col,.4),4.5); line(c,b.x-ux*9,b.y-uy*9,b.x,b.y,rgba(col,.95),3); disc(c,b.x,b.y,2.8,'rgba(255,250,225,1)'); }
   function flyingSword(c,s){ const a=Math.atan2(s.vy,s.vx); line(c,s.x-cos(a)*34,s.y-sin(a)*34,s.x,s.y,'rgba(130,205,255,.35)',5); sword(c,s.x,s.y,a,26,'110,190,255',1); }
   function swing(c,f,s){ const R=f.r+s.reach, a0=f.sk.aim-s.arc/2, p=f.sk.swingProg, cur=a0+s.arc*p, al=p<0.6?1:1-(p-0.6)/0.4*0.6; c.save(); c.fillStyle=rgba('140,225,120',.3*al); c.beginPath(); c.arc(f.x,f.y,R,a0,cur); c.arc(f.x,f.y,R*0.55,cur,a0,true); c.closePath(); c.fill(); ring(c,f.x,f.y,R,rgba('220,255,205',al),3,max(a0,cur-0.9),cur); sword(c,f.x+cos(cur)*(R*0.58),f.y+sin(cur)*(R*0.58),cur,R*0.95,'120,210,100',1); c.restore(); }
-  return { sync, back, front, over, explosion, meteor, bullet, flyingSword, swing, sword, chain, vine, bolt, beam, dragon, lotus, rune, star, spear, tentacle, reset, HIT, BACK, FRONT, count:()=>[strikes.length,parts.length] };
+  return { element, sync, back, front, over, explosion, meteor, bullet, flyingSword, swing, sword, chain, vine, bolt, beam, dragon, lotus, rune, star, spear, tentacle, reset, HIT, BACK, FRONT, count:()=>[strikes.length,parts.length] };
 })();

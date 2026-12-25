@@ -18,6 +18,7 @@
     --on-accent:#ffffff; --sunk:#e9eef6; --selL:#e2edff; --selR:#ffe8eb;
   }
   :root[data-theme="light"] #arena{ background:#f2f5fa }
+  :root.themeswap *{ transition:none !important }      /* 换主题的那一下不做渐变，不然角色卡会比背景慢半拍 */
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
     font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
@@ -84,7 +85,7 @@
   .side.R .chip{border-left:3px solid var(--red)}
   .list{overflow-y:auto;max-height:40vh;display:flex;flex-direction:column;gap:8px;padding-right:2px}
   .card{background:var(--panel2);border:1px solid var(--line);border-radius:11px;
-    padding:9px 10px;cursor:pointer;transition:.12s}
+    padding:9px 10px;cursor:pointer;transition:border-color .12s,background-color .12s,transform .12s}
   .card:hover{border-color:var(--dim)}
   .card.sel{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--selL)}
   .side.R .card.sel{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red);background:var(--selR)}
@@ -191,7 +192,7 @@
   <div id="topbar">
     <h1 data-zh="超时空对战 <span class='muted'>· V2</span>" data-en="Cross-Dim Duel <span class='muted'>· V2</span>">超时空对战 <span class="muted">· V2</span></h1>
     <div class="tools">
-      <button id="rooms" data-zh="联机大乱斗" data-en="Online brawl"></button>
+      <button id="rooms" data-zh="联机" data-en="Online"></button>
       <button id="maker" data-zh="自制角色" data-en="Custom heroes"></button>
       <button id="gear" data-zh="强度测试" data-en="Power test"></button>
       <button id="music" title="背景音乐 · Background music"></button>
@@ -208,7 +209,7 @@
   <!-- ============ 强度测试台 ============ -->
   <div id="testpanel"><div class="box">
     <h2 data-zh="强度测试台" data-en="Power Test Lab"></h2>
-    <div class="muted" style="font-size:12px;line-height:1.5" data-zh="每个角色与其他所有角色对打 N 遍（轮流先后手），后台极速跑完并排出强度榜。遍数越多越稳（3 遍纯噪声）。<b style='color:var(--gold)'>独立计分，不影响你的正式胜率数据。</b>" data-en="Every hero fights every other N times (alternating sides), run instantly in the background into a power ranking. More runs = more stable (3 is pure noise). <b style='color:var(--gold)'>Scored separately, so it does not touch your real win-rate data.</b>"></div>
+    <div class="muted" style="font-size:12px;line-height:1.5" data-zh="每个角色和其他所有角色两两对打，排出强度榜。<b style='color:var(--gold)'>独立计分，不影响你的正式胜率数据。</b>" data-en="Every hero against every other, sorted into a power ranking. <b style='color:var(--gold)'>Scored separately, so it does not touch your real win-rate data.</b>"></div>
     <div class="row" style="margin:10px 0 4px;gap:6px;align-items:center;flex-wrap:wrap">
       <span class="muted" style="font-size:12px" data-zh="对战规模" data-en="Team size"></span>
       <button id="tsMinus">−</button>
@@ -217,12 +218,13 @@
       <span class="muted" style="font-size:11px" data-zh="(每方同角色 N 个)" data-en="(N copies per side)"></span>
     </div>
     <div class="row" style="margin:4px 0 12px;gap:8px;align-items:center;flex-wrap:wrap">
-      <span class="muted" style="font-size:12px" data-zh="每对打：" data-en="Runs/pair:"></span>
-      <button class="rep primary" data-n="10" data-zh="10遍" data-en="×10"></button>
-      <button class="rep primary" data-n="20" data-zh="20遍" data-en="×20"></button>
-      <button class="rep primary" data-n="100" data-zh="100遍" data-en="×100"></button>
+      <button id="teststart" class="primary" data-zh="开始测试" data-en="Start"></button>
+      <label class="toggle" style="font-size:12px"><input type="checkbox" id="testredo"> <span data-zh="全部重新打" data-en="Play everything again"></span></label>
+      <span id="testrepbox" class="muted" style="font-size:12px;display:none"><span id="testreplabel"></span>
+        <select id="testreps"><option value="10" selected>10</option><option value="20">20</option><option value="100">100</option></select>
+        <span data-zh="遍" data-en="matches"></span></span>
       <button id="closetest" data-zh="关闭" data-en="Close"></button>
-      <span class="muted" id="testprog"></span>
+      <span class="muted" id="testprog" style="font-size:12px"></span>
     </div>
     <div id="testresults"></div>
     <div class="row" id="testexport" style="display:none;gap:8px;margin-top:10px">
@@ -268,8 +270,8 @@
           <label class="opt"><input type="checkbox" id="pvpmode"><span><span class="t" data-zh="本地双人 PvP" data-en="Local 2-player PvP"></span><span class="s" id="pvphint" data-zh="左 WASD+J · 右 方向键+/" data-en="L: WASD+J · R: arrows + /"></span></span></label>
         </div>
       </div>
-      <div class="field">
-        <span class="lab" data-zh="联机" data-en="Online"></span>
+      <div class="field" id="onlinerow" style="display:none">
+        <span class="lab" data-zh="组队房间" data-en="Team room"></span>
         <div class="body"><div id="online" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div></div>
       </div>
       <div class="field">
@@ -278,6 +280,11 @@
           <label class="opt"><input type="checkbox" id="recmode"><span><span class="t" data-zh="录制画面" data-en="Recording look"></span><span class="s" data-zh="大字名 · 飘伤害 · 开场卡 · 隐藏按钮" data-en="Big names · damage numbers · title card · no buttons"></span></span></label>
           <label class="opt"><input type="checkbox" id="autorec"><span><span class="t" data-zh="自动录视频" data-en="Auto-record"></span><span class="s" data-zh="任何对局，打完自动存文件" data-en="Any match; saves a file when it ends"></span></span></label>
           <label class="opt"><input type="checkbox" id="turborec"><span><span class="t" data-zh="极速录制" data-en="Turbo record"></span><span class="s" data-zh="快进渲染，成片仍是正常速度" data-en="Renders fast; video plays at normal speed"></span></span></label>
+          <select id="turboq" style="align-self:center;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px" title="极速录制的画质 / Turbo record quality">
+            <option value="hd30" data-zh="1080p 30 帧" data-en="1080p 30 fps"></option>
+            <option value="sd30" data-zh="720p 30 帧（最快）" data-en="720p 30 fps (fastest)"></option>
+            <option value="hd60" data-zh="1080p 60 帧（最慢）" data-en="1080p 60 fps (slowest)"></option>
+          </select>
         </div>
       </div>
     </div>
@@ -350,15 +357,18 @@
 <script src="js/emblems.js"></script>
 <script src="js/balance.js"></script>
 <script src="js/matchup.js"></script>
+<script src="js/teambalance.js"></script>
 <script src="js/aipick.js"></script>
 <script src="js/tags.js"></script>
 <script src="js/winrates.js"></script>
 <script src="js/bgm.js"></script>
 <script src="js/dmath.js"></script>
 <script src="js/online.js"></script>
+<script src="js/pinyin.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/touch.js"></script>
+<script src="js/script.js"></script>
 <script src="js/custom.js"></script>
 <script src="js/rooms.js"></script>
 

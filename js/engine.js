@@ -31,6 +31,13 @@ const MECH={};               // 机制注册表：name -> {init,onHurt,onAllyTou
 const MAPS=[];               // 地图注册表
 let pendingSpawns=[];        // 机制在碰撞循环中要新增的单位，循环结束后统一并入 fighters（避免边遍历边改数组）
 function registerHero(h){ ROSTER.push(h); }
+// 引擎每一步都要读角色设定里的这些可选字段。每个角色写的字段不一样，读起来就慢；上场时统一换成字段齐全、顺序相同的一份（没写的是 undefined）
+const HERO_OPT=['id','name','size','hp','hpRaw','hpMul','speed','speedMul','contact','contactRaw','contactCD','atkMul','skill','ai','kiteDist','growth','revive','capHit','reflect','counterRatio','critChance','critMult','luckDodge','unstoppable','windRam','resist','regen','fleeHeal','stallT','mechanic','mechParams','color','emblem'];
+const _full=new WeakMap();
+function fullHero(c){ let o=_full.get(c); if(!o){ o={}; for(const k of HERO_OPT) o[k]=undefined; Object.assign(o,c); o.def=fullSkill(c.skill.type); _full.set(c,o); _full.set(o,o); } return o; }
+// 技能的钩子同理：字段补齐，存在角色设定的 def 上，每一步不用再按名字查表
+const SKILL_OPT=['ai','init','state','cd','badges','tick','tickAlways','canRevive','onRevive','onRise','onWipe','rewinds','snapRew','restRew','draw','drawOver','beamColor'], _fullSk=new Map();
+function fullSkill(type){ const d=SKILLS[type]; if(!d) return null; let o=_fullSk.get(d); if(!o){ o={}; for(const k of SKILL_OPT) o[k]=undefined; Object.assign(o,d); _fullSk.set(d,o); } return o; }
 /* 角色包：每个角色可以写 pack:2 之类的编号（不写 = 第一弹）。选人界面每一弹一个勾选框，
    关掉的包不出现在选人列表、锦标赛和强度测试里。以后出第三弹只要给角色标上 pack:3 就行。 */
 const PACK_KEY='ctdz_packs_off';
@@ -42,6 +49,8 @@ function activeRoster(){
   return on.length ? on : ROSTER.slice();      // 存档里把包全关了的话就当没关，免得界面空掉
 }
 function registerSkill(type,def){ SKILLS[type]=def; }
+// 代码角色（js/script.js）接进来的几个点；没有这个文件的版本（小游戏）全是空的
+const HOOK={hurt:null, ram:null, die:null, heading:null, paint:null, reset:null};
 function registerMap(m){ MAPS.push(m); }
 // 机制插件接口：一个复杂机制（如细胞分裂）写成 mechanics/xxx.js，在此注册后，
 // 任何角色只要写 mechanic:'xxx' 就能用，完全不必改引擎。钩子见下方 hurt()/碰撞循环。
@@ -90,7 +99,9 @@ const $ = s=>document.querySelector(s);
 const THEME_KEY='ctdz_theme';
 let curTheme=(()=>{ try{ return localStorage.getItem(THEME_KEY)||'dark'; }catch(e){ return 'dark'; } })();
 function applyTheme(){
-  document.documentElement.setAttribute('data-theme', curTheme);
+  const R=document.documentElement; if(R.classList) R.classList.add('themeswap');
+  R.setAttribute('data-theme', curTheme);
+  if(R.classList) requestAnimationFrame(()=>requestAnimationFrame(()=>R.classList.remove('themeswap')));
   const b=$('#theme'); if(b) b.textContent = curTheme==='light' ? '☀\uFE0E' : '☾';   // 单个图标 = 当前状态
 }
 const LANG_KEY='ctdz_lang';
@@ -153,6 +164,10 @@ function wrLine(c){
 }
 // 拼音排序：i18n.name 就是罗马音，直接拿来当排序键
 function heroSortKey(c){ return ((c.i18n && c.i18n.name) || c.name || '').toLowerCase(); }
+// 搜索：名字、书名、英文名、拼音（全拼、中间带空格、只打首字母都行）
+function heroMatch(c, q){           // q 已经去掉首尾空格并转成小写
+  return !q || c.name.toLowerCase().includes(q) || cName(c).toLowerCase().includes(q) || c.src.toLowerCase().includes(q) || cSrc(c).toLowerCase().includes(q) || heroSortKey(c).includes(q)
+    || PINYIN.match(c.name, q) || PINYIN.match(c.src, q); }
 // 选人卡左侧的小头像：角色主色 + 专属图腾
 function heroAvatar(c, px){
   const cv=document.createElement('canvas');
@@ -193,8 +208,7 @@ function renderList(side){
   const box = $(side==='L'?'#llist':'#rlist');
   box.innerHTML = '';
   activeRoster().filter(c=> (!listFilter.pack || heroPack(c)===listFilter.pack) && (!listFilter.tag || heroTags(c).includes(listFilter.tag)))
-    .filter(c=> !q || c.name.toLowerCase().includes(q) || c.src.toLowerCase().includes(q)
-                 || heroSortKey(c).includes(q))
+    .filter(c=> heroMatch(c,q))
     .slice().sort((a,b)=> heroSortKey(a).localeCompare(heroSortKey(b)))
     .forEach(c=>{
       const el = document.createElement('div');
@@ -250,14 +264,20 @@ $('#start').onclick = ()=> ONLINE.me ? ONLINE.hostStart() : startMatch();
 
 // ---- 强度测试台交互 ----
 let lastTest=null;   // 存最近一次结果供导出
-$('#gear').onclick = ()=>{ $('#testpanel').style.display='flex'; };
+$('#gear').onclick = ()=>{ $('#testpanel').style.display='flex'; syncTestUI(); };
+// 「每对打几遍」只在真要现场打的时候出现：勾了全部重新打、有自制角色、或者这张地图没有存好的表
+function syncTestUI(){ const all=$('#testredo').checked || !bakedMatrix(1), own=activeRoster().some(c=>c.custom);
+  $('#testrepbox').style.display = all||own ? '' : 'none'; $('#testreplabel').textContent = all ? L('每对打','Each pair plays') : L('自制角色每对打','Custom heroes play'); }
+$('#testredo').onchange = ()=>syncTestUI();
 $('#closetest').onclick = ()=>{ $('#testpanel').style.display='none'; };
-function setRepBtns(dis){ document.querySelectorAll('.rep').forEach(b=>b.disabled=dis); }
+function setRepBtns(dis){ for(const q of ['#teststart','#testreps','#testredo','#tsMinus','#tsPlus']) $(q).disabled=dis; }
 
 function nm(id){ const c=ROSTER.find(x=>x.id===id); return c? cName(c) : id; }
 function testRows(res){
   return res.ids.map(id=>{ const v=res.rec[id];
-    return {id, name:nm(id), g:v.g, w:v.w, d:v.d, wr:v.g? v.w/v.g : 0}; })
+    // 胜率按「每个对手一票」算：存好的和现场打的局数不一样，直接加总会让打得多的对手占便宜
+    let s=0,n=0; for(const o of res.ids) if(o!==id){ s+=res.beat[id][o]/res.runs[id][o]; n++; }
+    return {id, name:nm(id), g:v.g, w:v.w, d:v.d, wr:n? s/n : 0}; })
     .sort((a,b)=>b.wr-a.wr);
 }
 function renderTest(res, secs){
@@ -268,8 +288,8 @@ function renderTest(res, secs){
     `<td><div class="bar" style="width:${Math.round(r.wr*100)}%"></div></td></tr>`; });
   h+='</table>';
   $('#testresults').innerHTML=h;
-  $('#testprog').textContent=L('完成 · '+res.ts+'v'+res.ts+' · 每对'+res.REP+'遍 · 用时'+secs+'s',
-    'Done · '+res.ts+'v'+res.ts+' · '+res.REP+' runs/pair · '+secs+'s');
+  const how = res.live && res.baked ? L('每对 '+res.baked+' 局，自制角色每对 '+res.REP+' 局',res.baked+' matches per pair, '+res.REP+' for custom heroes') : L('每对 '+(res.baked||res.REP)+' 局',(res.baked||res.REP)+' matches per pair');
+  $('#testprog').textContent=L('完成 · '+res.ts+'v'+res.ts+' · '+mName(curMap)+' · '+how+' · 用时 '+secs+' 秒','Done · '+res.ts+'v'+res.ts+' · '+mName(curMap)+' · '+how+' · '+secs+'s');
   $('#testexport').style.display='flex';
 }
 function testJSON(res){
@@ -277,27 +297,27 @@ function testJSON(res){
   // 克制关系矩阵：行角色对列角色的胜率%
   const matrix={};
   res.ids.forEach(a=>{ matrix[nm(a)]={}; res.ids.forEach(b=>{ if(a!==b)
-    matrix[nm(a)][nm(b)]=Math.round(res.beat[a][b]/res.REP*100); }); });
+    matrix[nm(a)][nm(b)]=Math.round(res.beat[a][b]/res.runs[a][b]*100); }); });
   return JSON.stringify({ _note:'超时空对战强度测试', savedAt:new Date().toISOString(),
-    对战规模:res.ts+'v'+res.ts, 每对遍数:res.REP,
+    对战规模:res.ts+'v'+res.ts, 地图:mName(curMap), 每对遍数:res.live?res.REP:res.baked,
     强度榜:rows.map(r=>({角色:r.name, 胜率:+(r.wr*100).toFixed(1), 胜:r.w, 平:r.d, 负:r.g-r.w-r.d, 场次:r.g})),
     克制矩阵_行胜列的胜率百分比:matrix }, null, 2);
 }
 let testTs=1;
 function updateTsLabel(){ $('#tsVal').textContent=testTs+'v'+testTs; }
 $('#tsMinus').onclick=()=>{ testTs=Math.max(1,testTs-1); updateTsLabel(); };
-$('#tsPlus').onclick =()=>{ testTs=Math.min(5,testTs+1); updateTsLabel(); };
-function runTest(REP){
+$('#tsPlus').onclick =()=>{ testTs=Math.min(MAX_TEAM,testTs+1); updateTsLabel(); };
+async function runTest(REP){
   running=false; cancelAnimationFrame(animId);
   setRepBtns(true); $('#testexport').style.display='none'; $('#testresults').innerHTML='';
-  const t0=performance.now();
-  runStrengthTestAsync(REP, testTs,
+  const t0=performance.now(), ts=testTs; await loadTeamRates(ts);
+  runStrengthTestAsync(REP, ts,
     prog=>{ $('#testprog').textContent=L('测试中… ','Testing… ')+Math.round(prog*100)+'%'; },
     res=>{ fighters=[]; projectiles=[]; swords=[]; explosions=[]; meteors=[];
       lastTest=res;
       renderTest(res, ((performance.now()-t0)/1000).toFixed(1)); setRepBtns(false); });
 }
-document.querySelectorAll('.rep').forEach(b=> b.onclick=()=>runTest(+b.dataset.n));
+$('#teststart').onclick = ()=>runTest(+$('#testreps').value);
 $('#copytest').onclick = async ()=>{ if(!lastTest) return;
   try{ await navigator.clipboard.writeText(testJSON(lastTest)); flash($('#copytest'),'已复制✓'); }
   catch(e){ flash($('#copytest'),'复制失败'); } };
@@ -446,7 +466,10 @@ function moveStyle(id){
 const _moveStyles={};
 class Fighter{
   constructor(c, team, x, y){
-    this.c=c; this.team=team; this.id=c.id;
+    c=fullHero(c); this.c=c; this.team=team; this.id=c.id;
+    // 各种技能后来才会往身上加的字段，先全部占好位：所有角色长得一样，引擎读字段快得多（值还是 undefined，不影响任何判断）
+    this.realm=this.downT=this.rew=this.kb=this.confT=this.confA=this.revives=this.colony=this.isSummon=this.summonLife=this.owner=this._hp0=this.hzC=this.cornerDir=this.cornerT=this.blockFlash=
+      this.flipT=this.flipFlash=this._scd=this.dodgeP=this.luckFlash=this.burst=this.bornAt=this.xqPoison=this.antiHeal=this.antiHealT=this.ud=this.tb=this.pick=this._u=undefined;
     this.r = tier('size', c.size);
     // 血量/撞击：默认走档位；也允许 hpRaw/contactRaw 直接给精确值（机制型角色用）
     this.maxHp = (c.hpRaw!==undefined ? c.hpRaw : tier('hp', c.hp)) * (c.hpMul||1) * (BALANCE_HP[c.id]||1);   // BALANCE_HP：js/balance.js 里的平衡微调表
@@ -483,7 +506,7 @@ class Fighter{
     if(st.type==='shield'){ this.maxShield=st.shieldAmt; this.shield=st.shieldAmt; }
     else { this.maxShield=0; this.shield=0; }
     // 技能状态：t=当前阶段剩余时间；phase 供 orbitSwords 用
-    const def=SKILLS[st.type]||{};
+    const def=c.def||{}; this.pick=AI_PICK[c.id];
     const t0 = def.init? def.init(st) : 0;
     this.sk = Object.assign({ang:Math.random()*6.28, swordCd:{}, phase:'orbit', t:t0,
       swinging:false, swingProg:0, aim:0, tether:null, tetherT:0, beam:null},
@@ -497,10 +520,11 @@ class Fighter{
   }
   alive(){ return this.hp>0; }
   curSpeed(){ return (this.slowT>0 ? this.speed*this.slowMul : this.speed)*(this.giftSpeed||1); }
-  enemies(){ const rm=this.realm||0; return fighters.filter(f=>f.alive() && f.team!==this.team && (f.realm||0)===rm); }   // realm：被拉进鬼域的人和域外的人互相选不中
+  enemies(){ const F=fighters, rm=this.realm||0, tm=this.team, o=[]; for(let i=0;i<F.length;i++){ const f=F[i]; if(f.hp>0 && f.team!==tm && (f.realm||0)===rm) o.push(f); } return o; }   // realm：被拉进鬼域的人和域外的人互相选不中
   nearestEnemy(){
     let best=null,bd=1e9;
-    for(const e of this.enemies()){ const d=(e.x-this.x)*(e.x-this.x)+(e.y-this.y)*(e.y-this.y); if(d<bd){bd=d;best=e;} }
+    const F=fighters, rm=this.realm||0, x=this.x, y=this.y, tm=this.team;
+    for(let i=0;i<F.length;i++){ const e=F[i]; if(!(e.hp>0) || e.team===tm || (e.realm||0)!==rm) continue; const d=(e.x-x)*(e.x-x)+(e.y-y)*(e.y-y); if(d<bd){bd=d;best=e;} }
     return best;
   }
 }
@@ -609,7 +633,7 @@ function drawIntroCards(p){
 }
 function startBattle(){
   if(window.BGM) BGM.start();               // 背景音乐（js/bgm.js）：极速录制和无画面测试时它自己不会响
-  fighters=[]; projectiles=[]; swords=[]; explosions=[]; meteors=[]; bullets=[]; bolts=[]; pendingSpawns=[]; battleT=0; tailT=0; tailLeft=0;
+  fighters=[]; projectiles=[]; swords=[]; explosions=[]; meteors=[]; bullets=[]; bolts=[]; pendingSpawns=[]; worldHist=[]; _histN=0; if(HOOK.reset) HOOK.reset(); battleT=0; tailT=0; tailLeft=0;
   const spawn=(ids, side)=>{
     const cs=ids.map(id=>ROSTER.find(cc=>cc.id===id));
     const spots=spawnSpots(cs.length, side, Math.max(0, ...cs.map(c=>tier('size', c.size))));
@@ -656,7 +680,16 @@ function udMult(a,b){ const t=curMap && MATCHUP.maps[curMap.id]; if(!t || a===b)
   const i=MATCHUP.pos[a], j=MATCHUP.pos[b]; if(i===undefined || j===undefined) return 0;
   const n=MATCHUP.ids.length, lo=Math.min(i,j), hi=Math.max(i,j), k=2*(lo*n-lo*(lo+1)/2+hi-lo-1), v=(t.charCodeAt(k)-40)*80+t.charCodeAt(k+1)-40;
   return v>0 && (v%2===1)===(i<j) ? 1+(v>>1)/100 : 0; }                // 奇数：排在前面的那个逆风；偶数：后面的那个。一对里只会有一方逆风
+// 多人局平衡（js/teambalance.js）：2v2 到 10v10 时，按这张地图、这个人数给角色的血量和伤害乘一个倍率。两边人数不一样时按平均人数。1v1 和各自为战不用
+function teamMult(id, n){ const t=curMap && TEAMBAL.maps[curMap.id], i=TEAMBAL.pos[id]; if(!t || i===undefined || n<2) return 1;
+  return Math.round(Math.exp((t.charCodeAt((Math.min(n,10)-2)*TEAMBAL.ids.length+i)-80)*0.025)*100)/100; }
+function applyTeamBalance(){
+  if(fighters.length<3 || fighters.some(f=>f.team!=='L'&&f.team!=='R')) return;
+  const n=Math.round(fighters.length/2);
+  for(const f of fighters){ const m=teamMult(f.c.base||f.c.id, n); if(m===1) continue; f.tb=m; f.maxHp*=m; f.hp=f.maxHp; }
+}
 function applyMatchup(){
+  applyTeamBalance();
   if(fighters.length!==2 || fighters[0].team===fighters[1].team) return;
   for(const [a,b] of [[fighters[0],fighters[1]],[fighters[1],fighters[0]]]){
     const m=udMult(a.c.id,b.c.id); if(!m) continue;
@@ -671,13 +704,13 @@ function runHeadlessMatch(idL, idR, ts){
     fighters.push(new Fighter(cL,'L',W*0.22,yy));
     fighters.push(new Fighter(cR,'R',W*0.78,yy)); }
   applyMatchup();
-  projectiles=[]; swords=[]; explosions=[]; meteors=[]; bullets=[]; bolts=[]; pendingSpawns=[]; battleT=0; tailT=0; tailLeft=0; headless=true;
+  projectiles=[]; swords=[]; explosions=[]; meteors=[]; bullets=[]; bolts=[]; pendingSpawns=[]; worldHist=[]; _histN=0; if(HOOK.reset) HOOK.reset(); battleT=0; tailT=0; tailLeft=0; headless=true;
   const maxSteps=Math.ceil(MATCH_MAX/0.016)+5;
   let winner='draw';
   for(let s=0;s<maxSteps;s++){
     update(0.016);
     const l=teamAlive('L'), r=teamAlive('R');
-    if(!l||!r){ winner=(l&&!r)?idL : (r&&!l)?idR : 'draw'; break; }
+    if((!l||!r) && !fighters.some(f=>{ const d=!f.isSummon && !teamAlive(f.team) && f.c.def; return d && d.onWipe && d.onWipe(f, f.c.skill); })){ winner=(l&&!r)?idL : (r&&!l)?idR : 'draw'; break; }   // 团灭挽救（春秋蝉）和真打时一样算
   }
   if(winner==='draw'){                     // 超时：按剩余血量%(含盾)判
     const frac=team=>{ let x=0,n=0; for(const f of fighters) if(f.team===team&&f.alive()){
@@ -689,18 +722,26 @@ function runHeadlessMatch(idL, idR, ts){
   return winner;
 }
 // 分块异步跑完整个循环赛，避免大遍数时卡死界面；onProgress(0~1)，onDone(结果)
+// 内置角色之间直接用提前打好的胜率表（1v1 是 js/winrates.js，和锦标赛同一份；2v2 到 10v10 是 js/winrates/ 里的，点到才加载），只现场打有自制角色的那些对局；
+// 勾了「全部重新打」、或者数值改过表已经作废时，全部现场打。
 function runStrengthTestAsync(REP, ts, onProgress, onDone){
   ts=ts||1;
-  const ids=activeRoster().map(c=>c.id);
+  const redo=$('#testredo'), saved = !(redo && redo.checked) ? bakedMatrix(ts) : null, reps = saved ? (ts===1 ? WINRATES : WINRATES_TEAM[ts]).reps : 0;
+  const ids=activeRoster().map(c=>c.id), row=v=>{ const o={}; ids.forEach(a=>{ o[a]={}; ids.forEach(b=>{ if(a!==b) o[a][b]=v; }); }); return o; };
   const rec={}; ids.forEach(id=>rec[id]={g:0,w:0,d:0});
-  const beat={}; ids.forEach(a=>{ beat[a]={}; ids.forEach(b=>{ if(a!==b) beat[a][b]=0; }); }); // a 击败 b 的次数
-  const jobs=[];
-  for(let i=0;i<ids.length;i++) for(let j=i+1;j<ids.length;j++) for(let r=0;r<REP;r++) jobs.push([i,j,r]);
+  const beat=row(0), runs=row(REP);                    // a 赢 b 的次数、这一对打了几局
+  const jobs=[]; let used=0;
+  for(let i=0;i<ids.length;i++) for(let j=i+1;j<ids.length;j++){ const a=ids[i], b=ids[j];
+    if(saved && saved[a] && saved[b]){ const n=reps, x=Math.round(saved[a][b]*n), y=Math.round(saved[b][a]*n); used++;
+      runs[a][b]=runs[b][a]=n; beat[a][b]=x; beat[b][a]=y; rec[a].g+=n; rec[b].g+=n; rec[a].w+=x; rec[b].w+=y; rec[a].d+=n-x-y; rec[b].d+=n-x-y; }
+    else for(let r=0;r<REP;r++) jobs.push([i,j,r]); }
   const total=jobs.length; let p=0;
+  const end=()=>onDone({rec, beat, runs, ids, REP, ts, baked:used?reps:0, live:total});
+  if(!total){ end(); return; }
   function chunk(){
-    const end=Math.min(p+20, total);
-    for(; p<end; p++){
-      const [i,j,r]=jobs[p];
+    const t0=performance.now();
+    while(p<total && performance.now()-t0<30){
+      const [i,j,r]=jobs[p++];
       const [a,b]= r%2 ? [ids[j],ids[i]] : [ids[i],ids[j]];   // 轮流先后手
       const w=runHeadlessMatch(a,b,ts);
       rec[ids[i]].g++; rec[ids[j]].g++;
@@ -709,8 +750,7 @@ function runStrengthTestAsync(REP, ts, onProgress, onDone){
       else { rec[ids[i]].d++; rec[ids[j]].d++; }
     }
     onProgress(p/total);
-    if(p<total) setTimeout(chunk,0);
-    else onDone({rec, beat, ids, REP, ts});
+    if(p<total) setTimeout(chunk,0); else end();
   }
   chunk();
 }
@@ -753,6 +793,7 @@ function loop(t){
 // 伤害掷骰：浮动 + 暴击（atk 可传攻击者以用其自定义暴击）。返回最终伤害
 function rollDmg(base, atk){
   if(atk && atk.ud) base *= atk.ud;                      // 逆风补偿
+  if(atk && atk.tb) base *= atk.tb;                      // 多人局平衡
   if(atk && atk.auraBuff) base *= (1 + atk.auraBuff);   // 江南·玄天光环：友军增伤
   if(atk && atk.erode) base *= Math.pow(0.93, atk.erode); // 春秋蝉·时光侵蚀：每层-7%输出
   if(atk && (atk.weak || atk.sap)) base *= Math.max(0.2, (1-(atk.weak||0))*(1-(atk.sap||0)));   // 心之领域压制 / 噬魂偷走的伤害
@@ -783,6 +824,7 @@ function hurt(f, amt, src){
   }
   f.hp-=amt;
   { const d=SKILLS[f.c.skill.type]; if(d&&d.afterHurt) d.afterHurt(f, f.c.skill); }   // 受伤后立刻结算的被动（如 Michael Myers 的低血复活）
+  if(HOOK.hurt && f.sk.vm) HOOK.hurt(f, amt);
 }
 // 蓝银蔓延：把缠绕状态传给队友，时长0.8倍衰减 → 链式但自限
 function spreadEnt(src, dst){
@@ -809,7 +851,7 @@ function damage(f, amt, cdTable, cdKey, cd, atk){
   }
   if(luckOrBlock(f)) return false;
   if(atk && atk.c.skill.femaleBonus && f.gender==='f') amt *= 1+atk.c.skill.femaleBonus;   // 西格玛男人：对女性 +500%
-  const v=rollDmg(amt, atk); hurt(f, v, atk); doReflect(f, v, atk); return true;
+  const v=rollDmg(amt, atk); hurt(f, v, atk); doReflect(f, v, atk); if(HOOK.ram && atk && atk.sk.vm) HOOK.ram(atk, f); return true;
 }
 // 单体命中：可被闪避（近战/飞剑/子弹用）。AoE 直接调 hurt，不可闪避
 function hitSingle(f, base, atk){
@@ -827,12 +869,13 @@ let preFrac=null;       // 本帧开始时（= 上一帧结束时）双方的血
 function update(dt){
   if(introT>0){ introT-=dt; return; }        // 开场标题卡期间冻结战斗
   if(tour && !headless) preFrac={ L:teamFrac('L'), R:teamFrac('R') };
+  recordWorld();
   for(const fl of floaters){ fl.t-=dt; fl.y-=26*dt; }
   floaters=floaters.filter(fl=>fl.t>0);
   // --- 冷却计时 ---
   for(const f of fighters){
-    for(const k in f.cd){ f.cd[k]=Math.max(0,f.cd[k]-dt); }
-    for(const k in f.sk.swordCd){ f.sk.swordCd[k]=Math.max(0,f.sk.swordCd[k]-dt); }
+    for(const k in f.cd){ const v=f.cd[k]; if(v>0) f.cd[k]=v>dt?v-dt:0; }
+    for(const k in f.sk.swordCd){ const v=f.sk.swordCd[k]; if(v>0) f.sk.swordCd[k]=v>dt?v-dt:0; }
     if(f.slowT>0) f.slowT-=dt;
     if(f.slowT<=0) f.entTag=false;                // 缠绕结束，清蔓延标记
     if(f.stunT>0) f.stunT-=dt;                    // 石化定身
@@ -848,7 +891,7 @@ function update(dt){
     if(f.c.regen && f.hp>0 && !(f.downT>0) && f.hp<f.maxHp) f.hp=Math.min(f.maxHp, f.hp+f.maxHp*f.c.regen*dt);   // 自制角色的通用属性：每秒回血（放在上一行后面，压制回血的毒下一帧照样能压它）
     if(f.downT>0){                                // 倒地等复活：不能动、不能出手、谁也选不中他，时间到了站起来
       f.downT-=dt; f.stunT=Math.max(f.stunT,0.05); f.realm=-1;
-      if(f.downT<=0){ f.realm=0; f.stunT=0; const d=SKILLS[f.c.skill.type]; if(d && d.onRise) d.onRise(f, f.c.skill); }
+      if(f.downT<=0){ f.realm=0; f.stunT=0; const d=f.c.def; if(d && d.onRise) d.onRise(f, f.c.skill); }
     }
     if(f.confT>0) f.confT-=dt;                    // 精神混乱：乱走
     if(f.c.unstoppable){ f.stunT=0; f.slowT=0; f.silT=0; f.kb=null; f.confT=0; }   // 不吃任何控制（杀人魔）
@@ -912,7 +955,8 @@ function update(dt){
       const a=fighters[i], b=fighters[j];
       if(!a.alive()||!b.alive()) continue;
       if((a.realm||0)!==(b.realm||0)) continue;          // 鬼域内外互相穿过
-      let dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy), min=a.r+b.r;
+      let dx=b.x-a.x, dy=b.y-a.y, min=a.r+b.r; if(dx*dx+dy*dy>min*min+1) continue;      // 离得远的先跳过，省得开方
+      const d=Math.hypot(dx,dy);
       if(d<min && d>0){
         // 分离
         const nx=dx/d, ny=dy/d, overlap=(min-d)/2;
@@ -927,8 +971,8 @@ function update(dt){
         // 敌对 → 双方结算接触伤害（各自带冷却，防止贴脸瞬间清血）
         if(a.team!==b.team){
           // 风先生：撞进去多深就多疼。这一帧两个球重叠了多少像素，就额外造成多少伤害（速度越快一帧撞得越深）
-          if(a.c.windRam) hurt(b, (min-d)*a.c.windRam*a.dmgMult*(a.ud||1));
-          if(b.c.windRam) hurt(a, (min-d)*b.c.windRam*b.dmgMult*(b.ud||1));
+          if(a.c.windRam) hurt(b, (min-d)*a.c.windRam*a.dmgMult*(a.ud||a.tb||1));
+          if(b.c.windRam) hurt(a, (min-d)*b.c.windRam*b.dmgMult*(b.ud||b.tb||1));
           damage(b, a.contact, b.cd, 'ct_'+i, a.contactCD, a);
           damage(a, b.contact, a.cd, 'ct_'+j, b.contactCD, b);
         } else {
@@ -948,7 +992,7 @@ function update(dt){
   // 少数机制在持有者阵亡后仍需每帧运行（春秋蝉要持续记录全场快照，
   // 否则他一死快照就停更，回溯深度会变成"退回我死的那一刻"而不是规定的 n 秒）
   for(const f of fighters){
-    const d=SKILLS[f.c.skill.type];
+    const d=f.c.def;
     if(d && d.tickAlways) d.tickAlways(f, dt, f.c.skill);
   }
   // --- 投掷物（火莲/暗器）---
@@ -961,13 +1005,15 @@ function update(dt){
   updateExplosions(dt);
   // --- 陨石 ---
   updateMeteors(dt);
+  // --- 代码角色倒下的那一刻（可能炸一下，也可能把自己救回来） ---
+  if(HOOK.die) for(const f of fighters) if(f.hp<=0 && f.sk.vm) HOOK.die(f);
   // --- 逆天改命：必须在结算之前，否则同帧就被判负了 ---
   for(const f of fighters){
-    const rd=f.c.revive && SKILLS[f.c.skill.type];
+    const rd=f.c.revive && f.c.def;
     if(f.hp<=0 && f.c.revive && (f.revives||0) < (f.c.revive.times||1) && (!rd || !rd.canRevive || rd.canRevive(f, f.c.skill))){   // times：能站起来几次（默认一次）；canRevive：技能自己再加条件
       f.revives=(f.revives||0)+1; f.revived=true; f.hp=f.maxHp*f.c.revive.hpFrac;
       f.dodgeT=Math.max(f.dodgeT,0.8);            // 复活瞬间短暂闪避
-      const d=SKILLS[f.c.skill.type]; if(d && d.onRevive) d.onRevive(f, f.c.skill);
+      const d=f.c.def; if(d && d.onRevive) d.onRevive(f, f.c.skill);
     }
   }
   // --- 真实死亡（所有复活都处理完后）才触发 onKill ---
@@ -1101,6 +1147,7 @@ function steer(vx,vy,tx,ty,speed,rate,dt){
 // 不同原型不同 AI：可在角色表用 ai 覆盖，否则按技能类型默认
 function aiHeading(f, e, dt){
   if(f.confT>0){ if(f.confA===undefined || Math.random()<dt*2.5) f.confA=Math.random()*6.283; return [Math.cos(f.confA), Math.sin(f.confA)]; }
+  if(f.sk.vm){ const g=HOOK.heading(f); if(g) return g; }
   const vx=e.x-f.x, vy=e.y-f.y, d=Math.hypot(vx,vy)||1;
   const ux=vx/d, uy=vy/d, tx=-uy*f.strafe, ty=ux*f.strafe;   // 指向敌人 / 切向绕圈
   if(f.c.straightSeek){                                      // Michael Myers：不绕圈，笔直奔向被标记的目标
@@ -1109,7 +1156,7 @@ function aiHeading(f, e, dt){
     const sx=tg.x-f.x, sy=tg.y-f.y, sl=Math.hypot(sx,sy)||1;
     return [sx/sl, sy/sl];
   }
-  let ai = f.aiOverride || AI_PICK[f.c.id] || f.c.ai || (SKILLS[f.c.skill.type]||{}).ai || 'chase';   // AI_PICK：js/aipick.js，每个角色实测胜率最高的走位
+  let ai = f.aiOverride || f.pick || f.c.ai || (f.c.def?f.c.def.ai:'') || 'chase';   // AI_PICK：js/aipick.js，每个角色实测胜率最高的走位
   // ---- 更讲究的走位，最后都落到 chase / kite / flee 三个基本动作上 ----
   // 对面是蓄力秒杀的（罗峰）：躲也活不了，不如全力压上去抢时间。身边有队友或召唤物挡刀的不用拼命
   if(e.c.skill.type==='chargeNuke' && ai!=='chase' && !fighters.some(u=>u!==f && u.team===f.team && u.alive())) ai='chase';
@@ -1128,9 +1175,9 @@ function aiHeading(f, e, dt){
   }
   if(ai==='stall'){                                 // 先避战：前几秒躲着走（手里的远程照打），到点再按本来的打法上
     // 只在对面是往上贴的打法时才躲；对面也在拉开的话，两边一起躲就没人打了，直接按本来的打法上
-    const his=e.aiOverride || AI_PICK[e.c.id] || e.c.ai || (SKILLS[e.c.skill.type]||{}).ai || 'chase';
+    const his=e.aiOverride || e.pick || e.c.ai || (e.c.def?e.c.def.ai:'') || 'chase';
     const hisClose = his==='chase' || his==='flank' || his==='cautious' || his==='phase';
-    ai = (hisClose && (battleT-(f.rew||0)) < (f.c.stallT||9)) ? 'flee' : (f.c.ai || (SKILLS[f.c.skill.type]||{}).ai || 'chase');
+    ai = (hisClose && (battleT-(f.rew||0)) < (f.c.stallT||9)) ? 'flee' : (f.c.ai || (f.c.def?f.c.def.ai:'') || 'chase');
   } else if(ai==='hitrun'){                         // 打了就跑：技能快好了才靠上去，冷却期间拉开
     ai = (!myCD || myCD.t < 0.4) ? 'chase' : 'kite';
   } else if(ai==='cautious'){                       // 残血保命：血少而且比对面更残时先拉开
@@ -1191,11 +1238,51 @@ function nearestEnemyPoint(x,y,team){
 function knockback(tg, ang, dist, dur, onSlam){
   tg.kb={ vx:Math.cos(ang)*dist/dur, vy:Math.sin(ang)*dist/dur, t:dur, onSlam:onSlam||null };
 }
-// 春秋蝉的快照用：技能在定义里写 rewind:['字段',…]，这些字段会跟着回溯一起倒流
-function rewindState(u){
-  const d=SKILLS[u.c.skill.type]; if(!d || !d.rewind || !u.sk) return null;
-  const o={}; for(const key of d.rewind){ const v=u.sk[key]; o[key] = v instanceof Map ? new Map(v) : (v && typeof v==='object') ? JSON.parse(JSON.stringify(v)) : v; }
+/* ---------- 时光倒流：把整个战场原样拍下来，倒流时原样放回去 ----------
+   拍的是全部东西：每个单位身上的所有字段（位置、血量、技能冷却、倒地计时、攒的层数、控制和增益…）和场上所有飞行物。
+   不用每个技能自己声明要倒流什么，新角色写完就自动支持。场上有会倒流的人时才拍，每 0.05 秒一张，留最近 5.5 秒。 */
+let worldHist=[], _histN=0;
+const REW_FIX={c:1, mechDef:1, mechP:1, mv:1, player:1, pnum:1, castQueued:1, _u:1};          // 开打后不变的，和玩家操控相关的：不拍
+const REW_KEEP={sk:1, rew:1, maxHp:1, speed:1, dmgMult:1, contact:1, baseContact:1, critChance:1, critMult:1, sap:1, maxShield:1};   // 发动倒流的人带着记忆回去：自己的技能状态和成长不倒流
+function rewCopy(v, memo){          // 深拷贝；单位只记是谁，角色设定这类不变的也只记引用
+  if(v===null || typeof v!=='object') return v;
+  const a=Array.isArray(v), p=a?null:Object.getPrototypeOf(v), m=!a && v instanceof Map, s=!a && !m && v instanceof Set;
+  if(!a && !m && !s && p!==Object.prototype && p!==null) return v;
+  if(!a && !m && !s && v.skill && v.id) return v;
+  const o0=memo.get(v); if(o0) return o0;
+  const o = a ? new Array(v.length) : m ? new Map() : s ? new Set() : Object.create(p); memo.set(v,o);
+  if(a) for(let i=0;i<v.length;i++) o[i]=rewCopy(v[i],memo);
+  else if(m) for(const [k,x] of v) o.set(k, rewCopy(x,memo)); else if(s) for(const x of v) o.add(x);
+  else for(const k in v) o[k]=rewCopy(v[k],memo);
   return o;
+}
+const rewKeeps=u=>u.c.skill.type==='chronoCicada';
+function worldSnap(){
+  const memo=new Map(), list=[];
+  for(const u of fighters.concat(pendingSpawns)){ const o={}, keep=rewKeeps(u); for(const k in u) if(!REW_FIX[k] && !(keep && REW_KEEP[k])) o[k]=rewCopy(u[k],memo); const d=u.c.def; list.push([u, o, d && d.snapRew ? d.snapRew(u) : null]); }
+  return { t:battleT, list, fly:[projectiles,swords,explosions,meteors,bullets,bolts].map(a=>rewCopy(a,memo)) };
+}
+function recordWorld(){
+  if(!fighters.some(u=>{ const d=u.c.def; return d && d.rewinds && d.rewinds(u); })) return;
+  if(_histN++%3) return;
+  worldHist.push(worldSnap()); while(battleT-worldHist[0].t>5.5) worldHist.shift();
+}
+// 找 back 秒前的那张；from 之前的不认（倒流过一次之后要重新攒）
+function worldAt(back, from){ let h=null; for(const s of worldHist){ if(battleT-s.t < back) break; if(s.t>=(from||0)) h=s; } return h; }
+// 放回去。by 是发动的人；only 只倒这一个单位（不动飞行物，也不抹掉后来的单位）
+function worldRestore(h, by, only){
+  const memo=new Map(), ago=battleT-h.t, was=new Set();
+  for(const [u,o,x] of h.list){
+    was.add(u); if((only && u!==only) || !fighters.includes(u)) continue;
+    const keep = u===by || rewKeeps(u), hp=o.hp;
+    for(const k in u) if(!(k in o) && !REW_FIX[k] && !(keep && REW_KEEP[k])) u[k]=undefined;       // 那时还没有的状态
+    for(const k in o) if(!(keep && REW_KEEP[k])) u[k]=rewCopy(o[k],memo);
+    if(!keep){ u.rew=(o.rew||0)+ago; const d=u.c.def; if(x && d.restRew) d.restRew(u, x); }     // 按时间成长的用 battleT-rew 当自己的钟，这里把钟拨回去
+    u.hp=Math.min(u.maxHp, hp); u._scd=false;
+  }
+  if(only) return;
+  for(const u of fighters) if(!was.has(u)) u.hp=0;          // 那一刻还没出生的：抹掉
+  pendingSpawns=[]; [projectiles,swords,explosions,meteors,bullets,bolts]=h.fly.map(a=>rewCopy(a,memo));
 }
 // 新角色通用的普攻：冷却好了就打最近的敌人。opts 可以改射程 / 伤害 / 冷却。命中返回目标，否则返回 null
 function basicAttack(f, dt, s, opts){
@@ -1222,8 +1309,8 @@ function reflect(f,nx,ny){
 // 关键：不清零冷却计时，所以按住技能键最多每个冷却放一次，杜绝极限连发。
 function okCast(f){ return !f.player || f.castQueued; }
 // 主动技能的冷却读数：{t:剩余, total:总时长}；无主动技能返回 null
-function skillCD(f){ const s=f.c.skill, d=SKILLS[s.type]; return d&&d.cd? d.cd(f,s) : null; }
-function tickSkill(f, dt){ const s=f.c.skill, d=SKILLS[s.type]; if(d&&d.tick){ dmgK=f.c.atkMul||1; d.tick(f,dt,s); dmgK=1; } }
+function skillCD(f){ const s=f.c.skill, d=f.c.def; return d&&d.cd? d.cd(f,s) : null; }
+function tickSkill(f, dt){ const s=f.c.skill, d=f.c.def; if(d&&d.tick){ dmgK=f.c.atkMul||1; d.tick(f,dt,s); dmgK=1; } }
 
 function updateProjectiles(dt){
   for(const p of projectiles){
@@ -1316,7 +1403,7 @@ function ffaCheck(){
   const live=[]; for(let i=0;i<ffa.ids.length;i++){ const t=String(i+1);
     if(teamAlive(t)){ live.push(t); delete ffa.out[t]; continue; }          // 被春秋蝉拉回来的，出局记录作废
     if(ffa.out[t]!==undefined) continue;
-    for(const f of fighters) if(f.team===t && !f.isSummon){ const d=SKILLS[f.c.skill.type]; if(d && d.onWipe && d.onWipe(f, f.c.skill)) return; }
+    for(const f of fighters) if(f.team===t && !f.isSummon){ const d=f.c.def; if(d && d.onWipe && d.onWipe(f, f.c.skill)) return; }
     ffa.out[t]=battleT; }
   const over=battleT>=FFA_TIME; if(live.length>1 && !over) return;
   running=false; lastWinSide=null;
@@ -1344,7 +1431,7 @@ function checkEnd(){
       if(side==='L'? lAlive : rAlive) continue;       // 这一方没被团灭
       for(const f of fighters){
         if(f.team!==side || f.isSummon) continue;     // 含已阵亡者：他自己也能被时间拉回
-        const d=SKILLS[f.c.skill.type];
+        const d=f.c.def;
         if(d && d.onWipe && d.onWipe(f, f.c.skill)) return;   // 挽回成功，比赛继续
       }
     }
@@ -1414,7 +1501,7 @@ function draw(){
   for(const ex of explosions) FX.explosion(ctx, ex);
   for(const m of meteors) FX.meteor(ctx, m);                         // 陨石（预警 → 冲击）
   for(const p of projectiles) FX.lotus(ctx, p.x, p.y, p.r*1.5, battleT*4, 1);
-  for(const b of bolts) FX.bolt(ctx, b.x1, b.y1, b.x2, b.y2, '150,215,255', b.t/0.22, (b.x2+b.y2)|0, 3);
+  for(const b of bolts) if(b.el!==undefined) FX.element(ctx, b); else FX.bolt(ctx, b.x1, b.y1, b.x2, b.y2, '150,215,255', b.t/0.22, (b.x2+b.y2)|0, 3);
   for(const b of bullets) FX.bullet(ctx, b);
   for(const s of swords) FX.flyingSword(ctx, s);
   // 蓝银缠绕连线（画在球体下层）
@@ -1531,7 +1618,8 @@ function draw(){
     }
   }
   // 盖在球体上层的技能绘制：角色文件里的 drawOver(f,ctx,s) 钩子（例如牢笼的栅栏要压在被关的人身上）
-  for(const f of fighters){ const d=SKILLS[f.c.skill.type]; if(d && d.drawOver && f.alive()) d.drawOver(f, ctx, f.c.skill); }
+  for(const f of fighters){ const d=f.c.def; if(d && d.drawOver && f.alive()) d.drawOver(f, ctx, f.c.skill); }
+  if(HOOK.paint) HOOK.paint(ctx);
   FX.over(ctx);                                                        // 出手、命中、火星
   if(recMode || introT>0) drawRecOverlay();
   if(outroT>0 && outroInfo) drawOutro();
@@ -1761,12 +1849,16 @@ function statKey(){
   const own=o=>Object.keys(o).filter(k=>!k.includes('u_')).sort().map(k=>k+o[k]).join(), s=own(BALANCE_HP)+own(MATCHUP.maps)+own(AI_PICK)
     +ROSTER.filter(c=>!c.custom).map(c=>JSON.stringify([c.id,c.size,c.hp,c.hpRaw,c.hpMul,c.speed,c.speedMul,c.contact,c.contactRaw,c.contactCD,c.skill,c.revive,c.ai])).sort().join();
   let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36); }
-let _bakedOK=null;
-function bakedMatrix(){
-  if(typeof WINRATES==='undefined' || !curMap || !WINRATES.maps[curMap.id]) return null;
-  if(_bakedOK===null) _bakedOK = WINRATES.key===statKey(); if(!_bakedOK) return null;
-  const ids=WINRATES.ids, t=WINRATES.maps[curMap.id], m={}; ids.forEach(a=>{ m[a]={}; }); let p=0;
-  for(let i=0;i<ids.length;i++) for(let j=i+1;j<ids.length;j++){ m[ids[i]][ids[j]]=(t.charCodeAt(p++)-65)/WINRATES.reps; m[ids[j]][ids[i]]=(t.charCodeAt(p++)-65)/WINRATES.reps; }   // 一对两个字母：各赢了几局（A=0）
+const WINRATES_TEAM={};        // 2v2 到 10v10 的表：js/winrates/NvN.js 加载后自己填进来
+function loadTeamRates(ts){ if(ts<2 || WINRATES_TEAM[ts] || typeof WINRATES==='undefined') return Promise.resolve();
+  return new Promise(ok=>{ const s=document.createElement('script'); s.src='js/winrates/'+ts+'v'+ts+'.js'; s.onload=s.onerror=()=>ok(); document.head.appendChild(s); }); }      // 加载不到就现场打
+let _bakedKey=null;
+function bakedMatrix(ts){
+  const D = !ts || ts===1 ? (typeof WINRATES==='undefined' ? null : WINRATES) : WINRATES_TEAM[ts];
+  if(!D || !curMap || !D.maps[curMap.id]) return null;
+  if(_bakedKey===null) _bakedKey=statKey(); if(D.key!==_bakedKey+(ts>1?'.'+TEAMBAL.ver:'')) return null;
+  const ids=D.ids, t=D.maps[curMap.id], m={}; ids.forEach(a=>{ m[a]={}; }); let p=0;
+  for(let i=0;i<ids.length;i++) for(let j=i+1;j<ids.length;j++){ m[ids[i]][ids[j]]=(t.charCodeAt(p++)-65)/D.reps; m[ids[j]][ids[i]]=(t.charCodeAt(p++)-65)/D.reps; }   // 一对两个字母：各赢了几局（A=0）
   return m; }
 function tourIds(){ const withCustom = typeof CUSTOM!=='undefined' && CUSTOM.tourOn(); return activeRoster().filter(c=>!c.custom || withCustom).map(c=>c.id); }
 function ensureMatrix(cb){
@@ -2006,7 +2098,7 @@ function recStop(tailMs){
 
 /* =====================================================================
    极速录制：不按真实时间跑，而是「算一帧 → 画一帧 → 编码一帧」尽快往前推，
-   每帧固定代表 1/60 秒的游戏时间，所以出来的视频仍是正常 1 倍速、帧间隔绝对均匀。
+   每帧固定代表 1/30 或 1/60 秒的游戏时间，所以出来的视频仍是正常 1 倍速、帧间隔绝对均匀。
    用 WebCodecs 的 VideoEncoder 编 H.264，再自己封成标准 MP4（零依赖，见 turboMux）。
    浏览器没有 VideoEncoder 时这个选项不可用，自动退回上面的实时录制。
    ===================================================================== */
@@ -2014,20 +2106,22 @@ const TURBO_KEY='ctdz_turborec';
 const TURBO_OK = !!(window.VideoEncoder && window.VideoFrame);
 let turboRec = TURBO_OK && (()=>{ try{ return localStorage.getItem(TURBO_KEY)==='1'; }catch(e){ return false; } })();
 let turbo=null;         // 正在极速录制时：{enc, cv, ctx, fps, frames, samples, desc, freezeT, freezeFn, err}
-const TURBO_FPS=60;
+// 慢在编码，不在比赛：算和画能跑到 100 多倍速，但显卡的视频编码器一秒只吃得下两三百帧。所以快慢只看一秒视频有多少帧、每帧多大
+const TURBO_Q={ hd30:{s:1080,l:1920,fps:30,br:8e6}, sd30:{s:720,l:1280,fps:30,br:5e6}, hd60:{s:1080,l:1920,fps:60,br:8e6} }, TURBOQ_KEY='ctdz_turboq';
+let turboQ=(()=>{ try{ const v=localStorage.getItem(TURBOQ_KEY); return TURBO_Q[v]?v:'hd30'; }catch(e){ return 'hd30'; } })();
 
 async function turboStart(){
   if(turbo || !TURBO_OK) return false;
-  const k=Math.min(1080/Math.min(W,H), 1920/Math.max(W,H));          // 和实时录制同一套输出尺寸
+  const Q=TURBO_Q[turboQ], k=Math.min(Q.s/Math.min(W,H), Q.l/Math.max(W,H));
   const w=Math.floor(W*k/2)*2, h=Math.floor(H*k/2)*2;
   let cfg=null;
   for(const codec of ['avc1.64002a','avc1.640032','avc1.640033','avc1.4d002a','avc1.4d0033','avc1.42002a','avc1.420033']){
-    const c={ codec:codec, width:w, height:h, bitrate:8e6, framerate:TURBO_FPS, avc:{format:'avc'} };
+    const c={ codec:codec, width:w, height:h, bitrate:Q.br, framerate:Q.fps, avc:{format:'avc'} };
     try{ const r=await VideoEncoder.isConfigSupported(c); if(r && r.supported){ cfg=c; break; } }catch(e){}
   }
   if(!cfg) return false;
   const c=document.createElement('canvas'); c.width=w; c.height=h;
-  const T={ cv:c, ctx:c.getContext('2d'), fps:TURBO_FPS, frames:0, samples:[], desc:null,
+  const T={ cv:c, ctx:c.getContext('2d'), fps:Q.fps, frames:0, samples:[], desc:null,
             freezeT:0, freezeFn:null, err:null, t0:performance.now(), kind:recKind };
   try{
     T.enc=new VideoEncoder({
@@ -2058,8 +2152,9 @@ function turboFrame(){
   if(T.frames%6===0){                                  // 屏幕上每 6 帧刷新一次，让你看得到进度
     draw();
     const d=$('#recdot');
-    if(d) d.textContent = tour ? L('● 极速录制 第','● TURBO REC match ')+tour.matchN+'/'+(tour.total-1)+L('场','')
-                               : L('● 极速录制','● TURBO REC');
+    const sp=(T.frames/T.fps/((performance.now()-T.t0)/1000)).toFixed(1)+'×';          // 实际几倍速
+    if(d) d.textContent = tour ? L('● 极速录制 '+sp+' 第','● TURBO REC '+sp+' match ')+tour.matchN+'/'+(tour.total-1)+L('场','')
+                               : L('● 极速录制 ','● TURBO REC ')+sp;
   }
 }
 function turboPush(T){
@@ -2075,18 +2170,19 @@ const turboYield=(()=>{ let ch=null, q=[];
 // 极速主循环：和 loop() 走同样的三个阶段（对战 / 定格 / 结算卡），只是时间由帧数决定
 async function turboLoop(){
   const T=turbo; if(!T) return;
-  const dt=1/T.fps; let n=0;
+  // 比赛永远按 1/60 秒一步算（换帧率不影响结果），30 帧的视频就是每两步画一帧
+  const dt=1/60, sub=Math.round(60/T.fps); let n=0;
+  const step=()=>{                                     // 往前走一步；没有事可做了返回 false
+    if(outroT>0){ outroT-=dt; tailStep(dt); if(outroT<=0) return ()=>{ const go=outroNext; outroNext=null; outroInfo=null; if(go) go(); }; }
+    else if(T.freezeT>0){ T.freezeT-=dt; tailStep(dt); if(T.freezeT<=0) return ()=>{ const fn=T.freezeFn; T.freezeFn=null; if(fn) fn(); }; }
+    else if(running) update(dt);
+    else return false;                                 // 冠军已产生，或被中途打断
+    return true; };
   while(turbo===T && !T.err){
     if(paused){ await new Promise(r=>setTimeout(r,100)); continue; }
-    if(outroT>0){
-      outroT-=dt; tailStep(dt); turboFrame();
-      if(outroT<=0){ const go=outroNext; outroNext=null; outroInfo=null; if(go) go(); }
-    } else if(T.freezeT>0){
-      T.freezeT-=dt; tailStep(dt); turboFrame();
-      if(T.freezeT<=0){ const fn=T.freezeFn; T.freezeFn=null; if(fn) fn(); }
-    } else if(running){
-      update(dt); turboFrame();
-    } else break;                                      // 冠军已产生，或被中途打断
+    let r=true; for(let s=0;s<sub && r===true;s++) r=step();
+    if(r===false) break;
+    turboFrame(); if(typeof r==='function') r();       // 换场面要等这一帧画完
     // 编码器跟不上时等它一下，否则待编码的帧会在内存里越堆越多
     while(turbo===T && !T.err && T.enc.encodeQueueSize>6) await turboYield();
     if(++n%3===0) await turboYield();
@@ -2164,6 +2260,7 @@ function turboMux(T){
 }
 (()=>{
   const box=$('#turborec'); if(!box) return;
+  const q=$('#turboq'); if(q){ q.value=turboQ; q.disabled=!TURBO_OK; q.onchange=()=>{ turboQ=q.value; try{ localStorage.setItem(TURBOQ_KEY, turboQ); }catch(e){} }; }
   box.checked=turboRec;
   if(!TURBO_OK){ box.disabled=true; box.parentNode.title='VideoEncoder (WebCodecs) not supported in this browser'; }
   box.onchange=e=>{ turboRec=e.target.checked; try{ localStorage.setItem(TURBO_KEY, turboRec?'1':'0'); }catch(err){}

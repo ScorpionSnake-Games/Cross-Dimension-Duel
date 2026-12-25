@@ -1,7 +1,6 @@
 // characters/zhengzha.js  郑吒《无限恐怖》基因锁：生死关头一阶一阶解开，血越少人越强
 registerSkill('geneLock', {
   ai:'chase', beamColor:'255,120,90', init:(s)=>s.cd*0.5, state:()=>({stage:0, flash:0}),
-  rewind:['stage'],            // 被春秋蝉回溯时，解开的阶数一起倒流
   cd:(f,s)=>({t:f.sk.t, total:s.cd}),
   badges:(s,L,T)=>[L('基因锁四阶','Gene lock x4'), L('血越少越强','Stronger when hurt')],
   tick(f, dt, s){

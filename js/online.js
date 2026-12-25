@@ -28,7 +28,9 @@ const ONLINE={
   auth(){ return {code:this.me.code, peer:this.me.peer, key:this.me.key}; },
   send(to, msg){ return this.call('/room/send', {...this.auth(), to, data:JSON.stringify(msg)}).catch(()=>{}); },
   cast(msg){ if(this.role()==='host') for(const p of this.peers) this.send(p, msg); else this.send('h', msg); },
-  say(zh, en){ const el=document.getElementById('onstat'); if(el) el.textContent=L(zh,en); this.last=[zh,en]; },
+  say(zh, en){ const el=document.getElementById('onstat'); if(el) el.textContent=L(zh,en); this.last=[zh,en]; this.show(); },
+  // 入口在右上角「联机」（js/rooms.js）；这一行只在组队房间里、或者有话要说（比如房主离开了）的时候出现
+  show(){ const r=document.getElementById('onlinerow'); if(r) r.style.display = this.me || (this.last && this.last[0]) ? '' : 'none'; },
   async host(){
     try{ this.me=await this.call('/room/create'); this.peers=[]; this.remote={L:teams.L.slice(), R:[]}; teams.R=[]; this.begin();
       this.say('房间码 '+this.me.code+'，把它发给对方。你选左边的队伍', 'Room '+this.me.code+': send it to the other player. You pick the left team'); }
@@ -184,11 +186,7 @@ const ONLINE={
   render(){
     const box=document.getElementById('online'); if(!box) return; box.innerHTML='';
     const btn=(zh,en,fn)=>{ const b=document.createElement('button'); b.textContent=L(zh,en); b.onclick=fn; box.appendChild(b); return b; };
-    if(!this.me){
-      btn('创建房间','Create room',()=>this.host());
-      const inp=document.createElement('input'); inp.maxLength=4; inp.placeholder=L('房间码','Code'); inp.style.cssText='width:76px;text-transform:uppercase'; inp.className='search'; box.appendChild(inp);
-      btn('加入','Join',()=>this.join(inp.value));
-    } else { const t=document.createElement('b'); t.textContent=this.me.code; t.style.cssText='letter-spacing:2px;margin-right:4px'; box.appendChild(t); btn('离开','Leave',()=>this.leave());
+    if(this.me){ const t=document.createElement('b'); t.textContent=this.me.code; t.style.cssText='letter-spacing:2px;margin-right:4px'; box.appendChild(t); btn('离开','Leave',()=>this.leave());
       if(this.role()!=='watch'){                                   // 联机操控：房主勾，加入的人只能看到勾没勾
         const host=this.role()==='host', touch=('ontouchstart' in window) || navigator.maxTouchPoints>0;
         const lab=document.createElement('label'); lab.className='opt'; lab.style.flexBasis='100%';
@@ -204,6 +202,6 @@ const ONLINE={
         sp.appendChild(t1); sp.appendChild(t2); lab.appendChild(cb); lab.appendChild(sp); box.appendChild(lab); } }
     const st=document.createElement('span'); st.id='onstat'; st.style.cssText='color:var(--dim);font-size:12px;margin-left:6px'; box.appendChild(st);
     if(this.last) st.textContent=L(this.last[0], this.last[1]);
-    if(typeof refreshStart==='function') refreshStart();
+    this.show(); if(typeof refreshStart==='function') refreshStart();
   }
 };

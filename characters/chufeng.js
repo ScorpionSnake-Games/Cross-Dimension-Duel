@@ -1,6 +1,5 @@
 // characters/chufeng.js —— 楚风《圣墟》断枷锁：50道枷锁，每次挣断10道
 registerSkill('shackles', {
-  rewind:['broken'],            // 被春秋蝉回溯时，这些状态一起倒流
   ai:'chase', beamColor:'255,205,120',
   init:(s)=>s.cd,
   state:()=>({broken:0, base:null, labelT:0}),

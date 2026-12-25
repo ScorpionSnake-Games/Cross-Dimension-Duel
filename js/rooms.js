@@ -8,17 +8,22 @@ const ROOMS={
   cus:'bal', from:null, fairNo:0, fairPct:'', fairTxt:'',      // 房间里自制角色的规则：bal 强制平衡、off 不能用、free 不限制；from 是平衡前的原版编号
   // 正在打的这一局（挂在 ONLINE.drv 上，引擎按这几个名字来问）
   INTRO:5, num:0, live:null, turns:[], step:0, sender:null, lastIn:'', sent:false,
-  ver(){ return '2.'+ONLINE.ver()+'.'+statKey(); },          // 版本和数值不一样的人不会进到同一间房
+  ver(){ return '3.'+ONLINE.ver()+'.'+statKey()+'.'+TEAMBAL.ver; },          // 版本和数值不一样的人不会进到同一间房
   $(id){ return document.getElementById(id); },
   say(zh,en){ this.msg=L(zh,en); this.draw(); },
   async api(path, body){ const r=await fetch(this.url+path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||('HTTP '+r.status)); return j; },
-  async open(){ if(ONLINE.me){ ONLINE.leave(); } this.$('roompanel').style.display='flex'; this.draw(); this.refresh(); },
+  async open(){ this.$('roompanel').style.display='flex'; this.draw(); this.refresh(); },
   close(){ this.leave(); this.$('roompanel').style.display='none'; },
   async refresh(){ if(this.ws) return; try{ this.list=(await this.api('/rooms?ver='+encodeURIComponent(this.ver()))).rooms; }catch(e){ this.list=null; this.msg=L('连不上房间服务器，检查一下网络','Cannot reach the room server; check your connection'); } this.draw(); },
   async go(path){ if(this.busy) return; this.busy=true; this.say('正在连接…','Connecting…');
     try{ const r=await this.api(path, {ver:this.ver(), mode:this.wantMode, pub:this.wantPub}); this.join(r.code); }
     catch(e){ this.busy=false; if(e.message==='slow down') this.say('开得太频繁了，过几分钟再试','Too many rooms opened; try again in a few minutes'); else this.say('连不上房间服务器，检查一下网络','Cannot reach the room server; check your connection'); } },
-  join(code){ code=String(code||'').trim().toUpperCase(); if(!/^[A-Z0-9]{5}$/.test(code)){ this.busy=false; this.say('房间码是 5 位字母或数字','A room code is 5 letters or digits'); return; }
+  // 组队对战（js/online.js）：进了房间就回到选人界面，两个人各选一队
+  async team(code){ if(this.busy) return; this.busy=true; this.say('正在连接…','Connecting…'); if(code) await ONLINE.join(code); else await ONLINE.host(); this.busy=false;
+    if(ONLINE.me){ this.msg=''; this.$('roompanel').style.display='none'; const r=this.$('onlinerow'); if(r) r.scrollIntoView({block:'center',behavior:'smooth'}); }
+    else { this.msg=L(ONLINE.last[0],ONLINE.last[1]); ONLINE.say('',''); this.draw(); } },
+  byCode(v){ const c=String(v||'').trim().toUpperCase(); if(/^[A-Z0-9]{4}$/.test(c)) this.team(c); else this.join(c); },      // 组队房间的码是 4 位，大乱斗的是 5 位
+  join(code){ code=String(code||'').trim().toUpperCase(); if(!/^[A-Z0-9]{5}$/.test(code)){ this.busy=false; this.say('房间码是 4 位或 5 位字母、数字','A room code is 4 or 5 letters or digits'); return; }
     this.drop(); this.busy=true; const ws=new WebSocket(this.url.replace(/^http/,'ws')+'/ws/'+code+'?ver='+encodeURIComponent(this.ver())); this.ws=ws; this.pick=null; this.room=null; this.msg='';
     ws.onmessage=e=>{ if(this.ws!==ws) return; let m=null; try{ m=JSON.parse(e.data); }catch(_){} if(m) this.got(m); };
     ws.onclose=()=>{ if(this.ws!==ws) return; const was=this.room; this.drop(); if(this.live) this.cut(); if(!this.msg) this.msg = was ? L('和房间断开了','Disconnected from the room') : L('没连上房间','Could not join the room'); this.draw(); this.refresh(); };
@@ -102,14 +107,21 @@ const ROOMS={
     const modeName=m=>m==='ctrl' ? L('自己操控','Players control') : L('自动对战','Auto-battle');
     const modeSel=(v,fn,off)=>{ const s=el('select',{disabled:!!off,onchange:()=>fn(s.value)}); for(const m of ['auto','ctrl']) s.append(el('option',{value:m,textContent:modeName(m),selected:v===m})); return s; };
     const check=(t,v,fn,off)=>{ const c=el('input',{type:'checkbox',checked:v,disabled:!!off,onchange:()=>fn(c.checked)}); return el('label',{css:'display:flex;gap:6px;align-items:center;font-size:13px'},c,t); };
-    b.append(el('div',{css:'display:flex;justify-content:space-between;align-items:center'}, el('h2',{textContent:L('联机大乱斗','Online brawl')}), btn(this.room?L('离开房间','Leave room'):L('关闭','Close'),()=>{ if(this.ws){ this.leave(); this.draw(); this.refresh(); } else this.close(); })));
+    b.append(el('div',{css:'display:flex;justify-content:space-between;align-items:center'}, el('h2',{textContent:this.room?L('大乱斗房间','Brawl room'):L('联机','Online')}), btn(this.room?L('离开房间','Leave room'):L('关闭','Close'),()=>{ if(this.ws){ this.leave(); this.draw(); this.refresh(); } else this.close(); })));
     if(this.msg) b.append(el('div',{className:'note',id:'roommsg',css:'color:var(--gold);margin:6px 0',textContent:this.msg}));
+    if(ONLINE.me){                                       // 正在组队房间里：先回去或者离开
+      b.append(row(el('span',{className:'code',textContent:ONLINE.me.code}), btn(L('回去选人','Back to team select'),()=>{ this.$('roompanel').style.display='none'; },{className:'primary'}), btn(L('离开这个房间','Leave this room'),()=>{ ONLINE.leave(); this.draw(); this.refresh(); })));
+      b.append(note(L('你在一间组队对战的房间里。','You are in a team battle room.'))); return; }
     if(!this.room){
-      b.append(note(L('2 到 10 个人，每人选一个角色，各打各的，站到最后的赢。别人看不到你选了谁，开打才公开。','2 to 10 players pick one hero each and fight alone; last one standing wins. Picks stay hidden until the match starts.')));
+      const sec=t=>el('div',{css:'font-weight:700;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)',textContent:t});
+      b.append(sec(L('大乱斗','Brawl'))); b.append(note(L('2 到 10 个人，每人选一个角色，各打各的，站到最后的赢。别人看不到你选了谁，开打才公开。','2 to 10 players pick one hero each and fight alone; last one standing wins. Picks stay hidden until the match starts.')));
       b.append(row(el('span',{textContent:L('打法','Mode')}), modeSel(this.wantMode,v=>{ this.wantMode=v; }), btn(L('快速匹配','Quick match'),()=>this.go('/quick'),{className:'primary',disabled:this.busy})));
       b.append(row(btn(L('创建房间','Create room'),()=>this.go('/create'),{disabled:this.busy}), check(L('公开（别人能看到并加入）','Public (others can see and join it)'),this.wantPub,v=>{ this.wantPub=v; })));
-      const inp=el('input',{type:'text',maxLength:5,placeholder:L('房间码','Code'),css:'width:96px;text-transform:uppercase;letter-spacing:2px'}); inp.onkeydown=e=>{ e.stopPropagation(); if(e.key==='Enter') this.join(inp.value); };
-      b.append(row(inp, btn(L('用房间码加入','Join by code'),()=>this.join(inp.value),{disabled:this.busy})));
+      b.append(sec(L('组队对战','Team battle'))); b.append(note(L('两个人各选一队，每队最多 '+MAX_TEAM+' 个角色。可以自动对战，也可以各自操控队伍的第一个。自动对战时，后来的人可以观战。','Two players each pick a team of up to '+MAX_TEAM+' heroes. Watch an auto-battle, or each control the first hero of your team. Anyone else who joins can watch the auto-battles.')));
+      b.append(row(btn(L('创建房间','Create room'),()=>this.team(),{disabled:this.busy,id:'teamroom'})));
+      b.append(sec(L('加入别人的房间','Join a room')));
+      const inp=el('input',{type:'text',maxLength:5,placeholder:L('房间码','Code'),css:'width:96px;text-transform:uppercase;letter-spacing:2px'}); inp.onkeydown=e=>{ e.stopPropagation(); if(e.key==='Enter') this.byCode(inp.value); };
+      b.append(row(inp, btn(L('用房间码加入','Join by code'),()=>this.byCode(inp.value),{disabled:this.busy})));
       b.append(row(el('b',{textContent:L('公开房间','Public rooms')}), btn(L('刷新','Refresh'),()=>{ this.msg=''; this.refresh(); })));
       if(this.list && !this.list.length) b.append(note(L('现在没有公开房间在等人。点快速匹配会新开一间等人来。','No public room is waiting. Quick match opens one for you.')));
       for(const r of this.list||[]){ const m=MAPS.find(x=>x.id===r.map); b.append(el('div',{className:'open'}, el('span',{textContent:r.code+'　'+r.n+'/'+r.max+'　'+modeName(r.mode)+(m?'　'+mName(m):'')}), el('span',{className:'note',css:r.cus==='free'?'color:var(--gold);font-weight:700':'',textContent:this.cusName(r.cus)}), btn(L('加入','Join'),()=>this.join(r.code)))); }
@@ -125,7 +137,7 @@ const ROOMS={
       host ? btn(L('开始（'+ok+' 人选好）','Start ('+ok+' ready)'),()=>this.tx({t:'start'}),{className:'primary',disabled:ok<2||R.phase!=='wait'}) : el('span',{className:'note',textContent:L('地图和打法由房主定','The host sets map and mode')})));
     const mine=ROSTER.find(c=>c.id===this.pick); b.append(row(el('b',{textContent:mine?L('你选了 '+cName(mine),'You picked '+cName(mine)):L('选一个角色','Pick a hero')}), el('span',{className:'note',id:'fairpct',textContent:this.fairPct?this.fairNote():mine?(this.fairTxt?this.fairTxt+L('。','. '):'')+L('别人看不到。开打前可以换','Hidden from others. You can change it until the start'):''}),
       btn(L('随机','Random'),()=>{ const p=activeRoster().filter(c=>!c.remote && (!c.custom || this.cus!=='off')); this.choose(p[Math.floor(Math.random()*p.length)].id); })));
-    const grid=el('div',{className:'heroes'}), fill=()=>{ grid.innerHTML=''; const q=this.q.trim().toLowerCase(); for(const c of activeRoster().filter(c=>!c.remote && (!c.custom || this.cus!=='off') && (!q || cName(c).toLowerCase().includes(q) || (cSrc(c)||'').toLowerCase().includes(q) || c.name.includes(q) || heroSortKey(c).includes(q))).sort((x,y)=>heroSortKey(x).localeCompare(heroSortKey(y)))){ const d=el('div',{className:'hero'+(c.id===(this.from||this.pick)?' on':''),title:cDesc(c),onclick:()=>this.choose(c.id)}, heroAvatar(c,38), el('span',{textContent:cShort(c)})); d.dataset.id=c.id; grid.append(d); } };
+    const grid=el('div',{className:'heroes'}), fill=()=>{ grid.innerHTML=''; const q=this.q.trim().toLowerCase(); for(const c of activeRoster().filter(c=>!c.remote && (!c.custom || this.cus!=='off') && heroMatch(c,q)).sort((x,y)=>heroSortKey(x).localeCompare(heroSortKey(y)))){ const d=el('div',{className:'hero'+(c.id===(this.from||this.pick)?' on':''),title:cDesc(c),onclick:()=>this.choose(c.id)}, heroAvatar(c,38), el('span',{textContent:cShort(c)})); d.dataset.id=c.id; grid.append(d); } };
     const s=el('input',{type:'text',value:this.q,placeholder:L('搜索名字或书名','Search name or source'),css:'width:100%;margin-bottom:8px',oninput:()=>{ this.q=s.value; fill(); }}); s.onkeydown=e=>e.stopPropagation();
     fill(); b.append(s,grid); grid.scrollTop=sc; if(this.autoEnd) this.clock();
   }

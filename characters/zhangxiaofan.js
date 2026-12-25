@@ -1,6 +1,5 @@
 // characters/zhangxiaofan.js —— 张小凡《诛仙》噬魂：每次命中偷走对方一点伤害
 registerSkill('soulDevour', {
-  rewind:['got'],            // 被春秋蝉回溯时，这些状态一起倒流
   ai:'chase', beamColor:'200,60,90',
   init:(s)=>s.cd,
   state:()=>({got:0}),

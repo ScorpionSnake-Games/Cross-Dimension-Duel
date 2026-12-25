@@ -3,7 +3,6 @@ registerSkill('deathMark', {
   ai:'chase', beamColor:'210,220,230',
   init:(s)=>s.cd,
   cd:(f,s)=>({t:f.sk.t, total:s.cd}),
-  rewind:['marks'],                 // 春秋蝉回溯时，死质层数也一起倒流
   state:()=>({marks:new Map()}),
   badges:(s,L,T)=>[L('死质'+s.need+'层·斩首','Death Mark x'+s.need+' = behead')],
   tickAlways(f, dt, s){

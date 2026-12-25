@@ -1,12 +1,10 @@
 // characters/guchensha.js —— 古尘沙《龙符》天子封神术
 registerSkill('enshrine', {
-  rewind:['stacks'],            // 被春秋蝉回溯时，这些状态一起倒流
   ai:'chase', beamColor:'255,210,120',
   init:(s)=>s.cd,
   cd:(f,s)=>({t:f.sk.t, total:s.cd}),
   badges:(s,L,T)=>[L('击杀封神','Kill stacks'), `${L('伤害','Dmg')} ${T(s.dmg)}`],
   // 全场回溯会让敌方单位凭空增减（复活/抹掉召唤物），那不是他杀的：只重新对一下人数，不叠层
-  onRewind(f, s){ f.sk.lastN=f.enemies().length; },
   tick(f, dt, s){
     // 封神：每有一名敌人阵亡就永久叠一层（增伤 + 回血），越杀越强
     const n=f.enemies().length;

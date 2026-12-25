@@ -5,7 +5,6 @@ registerMechanic('flipSide', {
 });
 registerSkill('williamCells', {
   ai:'chase', beamColor:'255,150,170', init:(s)=>s.cd*0.5, state:()=>({last:0, grown:0, r0:0, ft:0}),
-  rewind:['grown'],            // 被春秋蝉回溯时，这些状态一起倒流
   cd:(f,s)=>({t:f.sk.ft, total:s.flipCD}),
   badges:(s,L,T)=>[L('挨打增殖','Grows when hit'), L('翻面'+s.flipDur+'秒','Flip '+s.flipDur+'s'), L('翻面时挨打回血','Hits heal him')],
   tick(f, dt, s){
