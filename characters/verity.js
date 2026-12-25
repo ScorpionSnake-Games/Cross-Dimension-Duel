@@ -46,19 +46,25 @@ function verityFace(f, ctx, stage){
 registerSkill('verityGift', {
   ai:'chase', beamColor:'245,210,70',
   init:(s)=>s.cd,
-  state:(s)=>({gifts:0, ct:0, lives:0, horror:false, giftFx:0, giftTextT:0, lastGift:null}),
+  state:(s)=>({gifts:0, ct:0, lives:0, horror:false, giftFx:0, giftTextT:0, lastGift:null, lastGiftType:null}),
   rewind:['gifts','ct','lives','horror'],          // 被春秋蝉回溯时，礼物进度和复活次数一起倒流
-  badges:(s,L,T)=>[L('每5秒送礼','Gift every 5s'), L('礼物：永久+20%伤害 +25%血量 +20%速度','Gift: permanent +20% dmg / +25% HP / +20% speed'), L('3礼后变成恐怖形态','Horror form after 3 gifts')],
+  badges:(s,L,T)=>[L('每5秒送礼','Gift every 5s'), L('每礼随机三选一：+20%伤害 / +25%生命 / +20%速度','Each gift: random +20% dmg / +25% HP / +20% speed'), L('3礼后变成恐怖形态','Horror form after 3 gifts')],
   canRevive(f,s){ return (f.sk.lives||0)>0; },
   onRevive(f,s){ if(f.sk.lives>0) f.sk.lives--; },
   gift(f,s){
     const e=f.nearestEnemy(); if(!e) return null;
-    const add=e.maxHp*s.hpGain;
-    e.maxHp += add; e.hp += add;                    // 永久血量 +25%
-    e.giftHp=(e.giftHp||1)*(1+s.hpGain);           // 保护方寒/方源的“按基础血上限成长”
-    e.giftDmg=(e.giftDmg||1)*(1+s.dmgGain);        // 成长型技能的伤害倍率会再乘它，永久伤害 +20%
-    e.dmgMult*=1+s.dmgGain; e.contact*=1+s.dmgGain;
-    e.giftSpeed=(e.giftSpeed||1)*(1+s.spdGain);    // curSpeed 读这个倍率，永久速度 +20%
+    const type=Math.floor(Math.random()*3);          // 三选一：0=伤害，1=生命，2=速度
+    f.sk.lastGiftType=type;
+    if(type===0){                                    // 永久伤害 +20%
+      e.giftDmg=(e.giftDmg||1)*(1+s.dmgGain);       // 成长型技能会再乘它
+      e.dmgMult*=1+s.dmgGain; e.contact*=1+s.dmgGain;
+    } else if(type===1){                             // 永久生命上限 +25%
+      const add=e.maxHp*s.hpGain;
+      e.maxHp += add; e.hp += add;
+      e.giftHp=(e.giftHp||1)*(1+s.hpGain);          // 保护方寒/方源的“按基础血上限成长”
+    } else {                                         // 永久速度 +20%（curSpeed 读它）
+      e.giftSpeed=(e.giftSpeed||1)*(1+s.spdGain);
+    }
     return e;
   },
   becomeHorror(f,s){
@@ -104,8 +110,10 @@ registerSkill('verityGift', {
       ctx.save(); ctx.globalAlpha=.55+a*.45; ctx.strokeStyle='rgba(255,225,130,.9)'; ctx.lineWidth=2; ctx.setLineDash([4,4]);
       ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(e.x,e.y); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
       // 把这份礼物具体加成了什么，直接写在收礼者头上
-      const label=L('礼物：伤害 +'+Math.round(s.dmgGain*100)+'% · 生命上限 +'+Math.round(s.hpGain*100)+'% · 速度 +'+Math.round(s.spdGain*100)+'%',
-        'Gift: +'+Math.round(s.dmgGain*100)+'% damage · +'+Math.round(s.hpGain*100)+'% max HP · +'+Math.round(s.spdGain*100)+'% speed');
+      const gt = k.lastGiftType===1 ? 1 : (k.lastGiftType===2 ? 2 : 0);
+      const label = gt===0 ? L('礼物：伤害 +'+Math.round(s.dmgGain*100)+'%', 'Gift: +'+Math.round(s.dmgGain*100)+'% damage')
+        : gt===1 ? L('礼物：生命上限 +'+Math.round(s.hpGain*100)+'%', 'Gift: +'+Math.round(s.hpGain*100)+'% max HP')
+        : L('礼物：速度 +'+Math.round(s.spdGain*100)+'%', 'Gift: +'+Math.round(s.spdGain*100)+'% speed');
       ctx.save(); ctx.globalAlpha=a; ctx.font='bold 12px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='alphabetic';
       const maxW=Math.min(250,W-20), lines=wrapLines(ctx,label,maxW,2);
       let tw=0; for(const l of lines) tw=Math.max(tw,ctx.measureText(l).width);
@@ -126,6 +134,6 @@ registerSkill('verityGift', {
 registerHero({ id:'verity', pack:3, color:'#f2cc05', emblem:'verity', name:'Verity', src:'Something系列',
   size:'中', hpRaw:60, speed:'中', contact:'低', revive:{hpFrac:1, times:3},
   skill:{type:'verityGift', dmg:'低', range:'小', cd:1.3, every:5, giftCount:3, dmgGain:0.20, hpGain:0.25, spdGain:0.20, horrorDmg:100},
-  desc:'Verity：低血量。开局立刻给最近的敌人送第1份礼物，之后每5秒再送1份。礼物让收礼者永久+20%伤害、+25%最大血量、+20%速度。每送出一份礼物，Verity自己获得1次满血复活。3份礼物之后，第4份不再送，而是转成恐怖形态：最大血量/当前血量翻倍、速度+200%、近战伤害暴涨。脸会随着礼物从微笑变成平淡，再变成白牙咧嘴笑，最后彻底恐怖。',
+  desc:'Verity：低血量。开局立刻给最近的敌人送第1份礼物，之后每5秒再送1份。每份礼物三选一随机给收礼者一种永久加成：+20%伤害、或+25%最大血量、或+20%速度（可重复）。每送出一份礼物，Verity自己获得1次满血复活。3份礼物之后，第4份不再送，而是转成恐怖形态：最大血量/当前血量翻倍、速度+200%、近战伤害暴涨。脸会随着礼物从微笑变成平淡，再变成白牙咧嘴笑，最后彻底恐怖。',
   i18n:{name:'Verity', src:'Something系列',
-    desc:'Verity: low HP. Immediately gifts the nearest enemy at the start, then one gift every 5s. Each gift permanently gives its recipient +20% damage, +25% max HP and +20% speed. For every gift sent, Verity gains one full-HP revive. After 3 gifts the 4th is not sent: Verity turns into the horror form, doubling max and current HP, gaining +200% speed and brutally high melee damage. The face shifts from a smile to blank to a toothy grin, then fully horrifying.'} });
+    desc:'Verity: low HP. Immediately gifts the nearest enemy at the start, then one gift every 5s. Each gift randomly grants its recipient one of three permanent buffs: +20% damage, +25% max HP, or +20% speed (duplicates possible). For every gift sent, Verity gains one full-HP revive. After 3 gifts the 4th is not sent: Verity turns into the horror form, doubling max and current HP, gaining +200% speed and brutally high melee damage. The face shifts from a smile to blank to a toothy grin, then fully horrifying.'} });
