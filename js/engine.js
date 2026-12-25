@@ -987,6 +987,7 @@ function update(dt){
   }
   // 机制在碰撞循环里登记的新单位，此刻统一并入战场（避免边遍历边改 fighters）
   if(pendingSpawns.length){ for(const u of pendingSpawns) fighters.push(u); pendingSpawns=[]; }
+  if(typeof shapeshifterStep==='function') shapeshifterStep(dt);   // 百变怪：开局变身，之后每5秒换一次
   // --- 技能（石化 / 被封印时无法施放）---
   for(const f of fighters){ if(f.alive() && f.stunT<=0 && f.silT<=0) tickSkill(f, f.cdSlowT>0 ? dt*f.cdSlowMul : dt); }   // 带时空印记的单位，技能时间走得慢
   // 少数机制在持有者阵亡后仍需每帧运行（春秋蝉要持续记录全场快照，
@@ -995,7 +996,6 @@ function update(dt){
     const d=f.c.def;
     if(d && d.tickAlways) d.tickAlways(f, dt, f.c.skill);
   }
-  if(typeof shapeshifterStep==='function') shapeshifterStep(dt);   // 百变怪：每5秒换一个形态
   // --- 投掷物（火莲/暗器）---
   updateProjectiles(dt);
   // --- 御剑激射 ---

@@ -17,9 +17,9 @@ function shapeshifterMorph(f){
 }
 function shapeshifterStep(dt){
   for(const f of fighters){
-    if(!f._isShifter){ if(f.c.id==='shapeshifter' && f.hp>0){ f._isShifter=true; f._shapeT=5; } else continue; }
+    if(!f._isShifter){ if(f.c.id==='shapeshifter' && f.hp>0){ f._isShifter=true; f._shapeT=0; } else continue; }   // 开局当场变身
     if(f.hp<=0) continue;
-    if(f._shapeT===undefined) f._shapeT=5;
+    if(f._shapeT===undefined) f._shapeT=0;
     f._shapeT-=dt;
     if(f._shapeT<=0) shapeshifterMorph(f);
   }
@@ -28,7 +28,7 @@ registerSkill('shapeshift', {
   ai:'chase', beamColor:'155,125,255',
   state:()=>({}),
   tick(f,dt,s){ basicAttack(f,dt,s); },                 // 还没变身的头 5 秒就普通攻击
-  badges:(s,L,T)=>[L('每5秒随机变身','Morphs every 5s'), L('继承技能与属性','Copies skill + stats'), L('血量按比例换算','Keeps HP ratio')],
+  badges:(s,L,T)=>[L('开局变身·每5秒再变','Morphs at start, then every 5s'), L('继承技能与属性','Copies skill + stats'), L('血量按比例换算','Keeps HP ratio')],
   draw(f,ctx,s){
     const t=f._shapeT;
     if(t===undefined) return;
@@ -40,6 +40,6 @@ registerSkill('shapeshift', {
 registerHero({ id:'shapeshifter', pack:3, color:'#9b7bff', emblem:'mirror', name:'百变怪', short:'百变怪', src:'harry原创',
   size:'中', hp:'中', speed:'中', contact:'低',
   skill:{type:'shapeshift', dmg:'中', range:'中', cd:1.2},
-  desc:'百变怪：每5秒随机变成另一个角色的技能和属性（血量、速度、体型、撞击和被动等）。变身时保持当前血量比例：例如变身前是80/100，新形态血量上限150，就会变成120/150。它不会变成自己。',
+  desc:'百变怪：开局立刻随机变成另一个角色的技能和属性（血量、速度、体型、撞击和被动等），之后每5秒再变一次。变身时保持当前血量比例：例如变身前是80/100，新形态血量上限150，就会变成120/150。它不会变成自己。',
   i18n:{name:'Shapeshifter', short:'Shapeshifter', src:'Harry Original',
-    desc:'Shapeshifter: every 5s it becomes another random hero, copying that hero\'s skill and stats (HP, speed, size, contact, passives and so on). Current HP percentage is preserved: 80/100 before a 150-max-HP form becomes 120/150. It never becomes itself.'} });
+    desc:'Shapeshifter: it starts by becoming another random hero, then changes again every 5s, copying that hero\'s skill and stats (HP, speed, size, contact, passives and so on). Current HP percentage is preserved: 80/100 before a 150-max-HP form becomes 120/150. It never becomes itself.'} });
