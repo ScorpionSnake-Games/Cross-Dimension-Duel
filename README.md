@@ -61,6 +61,7 @@ Open **`index.html`** in any modern browser (double-click it), or just visit the
 - **Same result in every browser**: during online matches the trigonometry is computed by the game's own code (`js/dmath.js`), because browsers disagree on the last digits of sin / cos / atan2. Checked on Chromium, Firefox and WebKit.
 - **Custom heroes**: the Custom heroes button opens a designer. Pick any built-in hero's mechanic as a template, then change the name, colour, emblem, size, speed, HP, the mechanic's numbers (each within half to double the template's value), the AI playstyle (twelve movement styles, with a button that tries them all and keeps the best), a few general traits (one revive, control immunity, dodge, damage reduction, regeneration, reflect, a cap on single-hit damage, crit chance) and the description. Auto-balance plays it against every built-in hero and tunes its HP multiplier towards a 50% win rate. Heroes are saved in the browser, can be downloaded as a `.hero.json` file and imported from one. A template hero file is data only: it names a template and numbers, every field is checked on import, and nothing in it is executed. Custom heroes stay out of tournaments unless ticked in, and in online rooms their definitions travel with the team so the other side can run the same match.
 - **Coded heroes**: for a mechanic no template has, write it as code. Describe the hero, copy the prompt into any AI, paste its answer back, press Check and test, auto-balance and save. The code is a small subset of JavaScript run by the game's own interpreter (`js/script.js`), never by the browser: no `eval`, no access to the page, storage or network, a work limit per step, and only the functions the game offers. That is why hero files from other people are safe to import and why coded heroes work in online rooms. A runtime error stops the hero's skill and shows the line number, and one button copies the error for the AI to fix. Web version only.
+- **Official-compatible coded versions**: New Yi Chen and Michael Myers are also shipped as coded custom heroes. Their definitions travel with the team in online rooms, so an official client can adopt and run them (they still show the official "custom" label there).
 - **Search**: by name, source, English name or pinyin (`deng ken`, `dengken`, `dk`).
 - **Strength test**: rankings between built-in heroes, from 1v1 to 10v10, come from saved results, so they appear at once; only custom heroes are played live. A checkbox replays everything.
 - **Phones and touch screens**: on a narrow screen the two team lists stack and open one at a time, the Start button stays pinned to the bottom, and control mode gets an on-screen stick and a skill button (two sets, one at each end of the phone, for local PvP).
@@ -232,6 +233,7 @@ js/touch.js         ← 手机 / 触屏：选人界面折叠、操控模式的�
 js/fx.js            ← 战斗特效：每个角色的装束、出手、命中、爆炸（只画，不影响胜负）
 js/custom.js        ← 自制角色：设计器、本机保存、导出 / 导入文件
 js/script.js        ← 代码角色：自带的解释器、给代码用的功能、给 AI 的提示词
+js/portable.js      ← 可传给正版的代码版：新·易辰、Michael Myers
 js/pinyin.js        ← 拼音表（搜索用），自动生成
 js/winrates/*.js    ← 2v2 到 10v10 的胜率表（强度测试用），自动生成，点到才加载
 js/tags.js          ← 角色分类标签（选人界面的筛选用）

@@ -1260,7 +1260,7 @@ function rewCopy(v, memo){          // 深拷贝；单位只记是谁，角色�
 const rewKeeps=u=>u.c.skill.type==='chronoCicada';
 function worldSnap(){
   const memo=new Map(), list=[];
-  for(const u of fighters.concat(pendingSpawns)){ const o={}, keep=rewKeeps(u); for(const k in u) if(!REW_FIX[k] && !(keep && REW_KEEP[k])) o[k]=rewCopy(u[k],memo); const d=u.c.def; list.push([u, o, d && d.snapRew ? d.snapRew(u) : null]); }
+  for(const u of fighters.concat(pendingSpawns)){ const o={}, keep=rewKeeps(u), shape=u.id==='shapeshifter'||u._isShifter; for(const k in u) if((!REW_FIX[k]||(k==='c'&&shape)) && !(keep && REW_KEEP[k])) o[k]=rewCopy(u[k],memo); const d=u.c.def; list.push([u, o, d && d.snapRew ? d.snapRew(u) : null]); }
   return { t:battleT, list, fly:[projectiles,swords,explosions,meteors,bullets,bolts].map(a=>rewCopy(a,memo)) };
 }
 function recordWorld(){
