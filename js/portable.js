@@ -3,7 +3,8 @@
 // 官方客户端收到后按自定义角色登记（名字会带“（自制）”），但技能可以正常跑。
 // 内部仍是自定义角色，不影响已有的同名内置版。
 const PORTABLE_HERO_DEFS=[
-  { code: `hero({
+  { code: `// Harry portable: new-yichen
+hero({
   name: '新·易辰', src: '终末的绅士', color: '#b9c982', emblem: 'tophat',
   size: '中', speed: '中', hp: 165, contact: '中', ai: 'hitrun', revive: true,
   tags: ['死质四层', '斩首处决', '复活一次'],
@@ -46,17 +47,18 @@ function draw(){
   }
 }
 `, balance: 1 },
-  { code: `hero({
+  { code: `// Harry portable: michael
+hero({
   name: 'Michael Myers', src: 'Halloween', color: '#d9e2ec', emblem: 'mask',
   size: '中', speed: '中', hp: 127.5, contact: '低', ai: 'chase',
   tags: ['印记加伤', '低血蓄力', '复活后叠印记'],
-  desc: '真正的Michael Myers：直线追印记最多的猎物，每层印记让对该目标的伤害+100%。距离85以上瞬移到85。血量100以下开始蓄力（期间可被杀），活着蓄满则满血复活并清空状态；每次复活后的第一次命中叠1层印记。重刀每10秒一次。'
+  desc: '真正的Michael Myers：直线追印记最多的猎物。1层印记不加伤害，2层2倍、3层3倍……从第2层起每层+100%。距离85以上瞬移到85。血量100以下蓄力，活着蓄满则满血复活并清空状态；开局和每次复活后的第一次命中各叠1层印记。重刀每10秒一次。'
 });
 let marksE=[];
 let marksN=[];
 let reviveN=0;
 let reviveT=0;
-let credit=0;
+let credit=1;
 let first=10;
 let prey=null;
 function markOf(e){ for(let i=0;i<marksE.length;i++){ if(marksE[i]===e) return marksN[i]; } return 0; }
@@ -76,7 +78,7 @@ function tick(dt){
       reviveT=0;
       if(me.hp>0){
         heal(me,me.maxHp-me.hp);
-        reviveN++; credit++;
+        reviveN++; credit=1;
         cleanse(); me.taken=1; fx('ring',me.x,me.y,36,'#ebebf5');
       }
     }
@@ -93,7 +95,7 @@ function tick(dt){
   if(first>0){ first-=dt; return; }
   if(dist(me,e)<45+e.r && cast(10)){
     const stacks=markOf(e);
-    if(hit(e,29*(1+stacks))){
+    if(hit(e,29*(1+(stacks>0?stacks-1:0)))){
       fx('slash',e.x,e.y,Math.atan2(e.y-me.y,e.x-me.x),38,'#ebebf5');
       if(credit>0){ addMark(e); credit=0; }
     }
@@ -116,6 +118,10 @@ function draw(){
   boot=function(){
     _boot();
     if(typeof CUSTOM==='undefined' || typeof SCRIPT==='undefined') return;
+    for(const d of CUSTOM.list()){
+      const old = d.code && (d.code.indexOf('Harry portable:')>=0 || ((d.name==='新·易辰'||d.name==='Michael Myers') && d.code.indexOf('let marksE=[]')>=0));
+      if(old) CUSTOM.remove(d.id);                           // 清掉旧版，免得列表里留下两个同名联机版
+    }
     for(const def of PORTABLE_HERO_DEFS) CUSTOM.upsert(def);   // 本地保存并登记，在线时 CUSTOM.defsFor 会发送
   };
 })();
