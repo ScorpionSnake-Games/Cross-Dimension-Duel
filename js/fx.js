@@ -85,7 +85,7 @@ const FX=(function(){
     else disc(c,p.x,p.y,p.size*(1-u*0.6),rgba(p.col,al)); }
 
   /* ---------- 出手特效：k 是样式，p 从 0 走到 1 ---------- */
-  const DUR={ muzzle:0.12, nuke:0.55, rift:0.42, rune:0.42, drain:0.4, chain:0.3, sky:0.45, dash:0.35, bigslash:0.38 };
+  const DUR={ muzzle:0.12, nuke:0.55, rift:0.42, rune:0.42, drain:0.4, chain:0.3, sky:0.45, dash:0.35, bigslash:0.38, deathMark:0.36, ququSplit:0.34, sixtySeven:0.5, verityGift:0.4, trueMichael:0.36, sigmaMan:0.36, shapeshift:0.42, splitImp:0.4 };
   const ease=p=>1-(1-p)*(1-p);
   const STRIKE={
     muzzle(c,s,p,al){ for(let i=-1;i<=1;i++) flame(c,s.x0,s.y0,s.a+i*0.55,(i?9:16)*(1-p),3.5*(1-p),'255,190,90',al); },
@@ -123,7 +123,54 @@ const FX=(function(){
       poly(c,[[s.x0,s.y0],[s.x0+cos(s.a)*60+nx*h,s.y0+sin(s.a)*60+ny*h],[ex+nx*h,ey+ny*h],[ex-nx*h,ey-ny*h],[s.x0+cos(s.a)*60-nx*h,s.y0+sin(s.a)*60-ny*h]],rgba(s.col,al*0.4));
       line(c,s.x0,s.y0,ex,ey,rgba('255,245,205',al*0.9),h*0.55); line(c,s.x0,s.y0,ex,ey,rgba('255,255,255',al),max(2,h*0.2));
       for(let i=1;i<9;i++){ const d=i*85+p*60, x=s.x0+cos(s.a)*d, y=s.y0+sin(s.a)*d; for(const k of [-1,1]) line(c,x+nx*h*k,y+ny*h*k,x+nx*(h+22*(1-p))*k-cos(s.a)*20,y+ny*(h+22*(1-p))*k-sin(s.a)*20,rgba(s.col,al*0.75),2); }
-      crescent(c,s.x0,s.y0,s.a-1.4+2.2*ease(min(1,p*2)),56,2.4,24,s.col,al); }
+      crescent(c,s.x0,s.y0,s.a-1.4+2.2*ease(min(1,p*2)),56,2.4,24,s.col,al); },
+    // 新·易辰：四道墨线 + 死印斩（不是原来 execute 的 deathline）
+    deathMark(c,s,p,al){ const q=ease(p), a=s.a, nx=-sin(a), ny=cos(a), u=ease(min(1,p*2));
+      for(let i=0;i<4;i++){ const o=(i-1.5)*10*(1-q*0.45); line(c,s.x0+nx*o,s.y0+ny*o,s.x0+nx*o+cos(a)*46*ease(min(1,p*2.6)),s.y0+ny*o+sin(a)*46*ease(min(1,p*2.6)),rgba('26,31,42',al*0.65),1.5); }
+      disc(c,s.x1,s.y1,7+u*13,rgba('20,24,32',al*0.24)); ring(c,s.x1,s.y1,8+u*20,rgba(s.col,al),2);
+      for(let i=0;i<4;i++){ const g=i*PI/2+a; line(c,s.x1+cos(g)*9,s.y1+sin(g)*9,s.x1+cos(g)*(19+u*8),s.y1+sin(g)*(19+u*8),rgba('20,24,32',al),2.4); } },
+    // 区区：一串一分为二的分裂泡，不是通用拳击
+    ququSplit(c,s,p,al){ const q=ease(p), a=s.a;
+      for(let i=0;i<4;i++){ const g=a+(i-1.5)*0.5, d=8+q*30; disc(c,s.x0+(s.x1-s.x0)*q*0.72+cos(g)*d*0.25,s.y0+(s.y1-s.y0)*q*0.72+sin(g)*d*0.25,3+i*1.8,rgba(s.col,al*(1-p*0.25))); }
+      for(const k of [-1,1]){ at(c,s.x1+cos(a+k*1.15)*16*q,s.y1+sin(a+k*1.15)*16*q,a+k*1.15,()=>{ ring(c,0,0,13*(1-p*0.45),rgba(s.col,al),2.4); disc(c,0,0,4*(1-p),rgba('255,250,190',al)); }); }
+      ring(c,s.x1,s.y1,22*q,rgba(s.col,al*0.7),2); },
+    // 67男孩：七颗金色算子 + 沿光束飞过的 67，不是陈平安的剑光
+    sixtySeven(c,s,p,al){ const q=ease(min(1,p*2.3)), a=s.a, nx=-sin(a), ny=cos(a), w=s.w||18, ex=s.x0+(s.x1-s.x0)*q, ey=s.y0+(s.y1-s.y0)*q;
+      line(c,s.x0+nx*w,s.y0+ny*w,ex+nx*w,ey+ny*w,rgba('255,200,50',al*0.32),2); line(c,s.x0-nx*w,s.y0-ny*w,ex-nx*w,ey-ny*w,rgba('255,200,50',al*0.32),2);
+      line(c,s.x0,s.y0,ex,ey,rgba('255,244,190',al*0.65),Math.max(2,w*0.25));
+      for(let i=0;i<7;i++){ const u=q*(i+0.67)/7.4, x=s.x0+(s.x1-s.x0)*u, y=s.y0+(s.y1-s.y0)*u;
+        at(c,x,y,a,()=>{ const r=(4.8+1.5*sin(T()*9+i))*(i===6?1.25:1); poly(c,[[0,-r],[r*1.3,0],[0,r],[-r*1.3,0]],rgba('255,205,55',al*0.9),rgba('255,255,255',al),1.1); disc(c,0,0,r*0.3,rgba('255,250,215',al)); }); }
+      c.save(); c.textAlign='center'; c.textBaseline='middle'; c.font='bold '+(11+5*sin(p*PI))+'px sans-serif'; c.fillStyle=rgba('255,235,170',al); c.globalAlpha=al;
+      for(let i=0;i<3;i++){ const u=(p*2.6+i*0.29)%1; if(u>q) continue; at(c,s.x0+(s.x1-s.x0)*u,s.y0+(s.y1-s.y0)*u,a,()=>{ c.fillText('67',0,0); }); }
+      c.restore();
+      if(q>=1){ for(let i=0;i<7;i++){ const g=i*TAU/7+s.sd; star(c,s.x1+cos(g)*(16+p*18),s.y1+sin(g)*(16+p*18),9*(1-p)+2,s.col,al*(1-p*0.5),g,4); } ring(c,s.x1,s.y1,14+p*30,rgba('255,220,90',1),al*(1-p*0.6),3); } },
+    // Verity：金色礼带与礼盒，不是通用星星
+    verityGift(c,s,p,al){ const q=ease(p), a=s.a;
+      for(let i=0;i<8;i++){ const u=q*(i+0.5)/8, j=sin(u*PI*3+i)*6*sin(u*PI), x=s.x0+(s.x1-s.x0)*u-sin(a)*j, y=s.y0+(s.y1-s.y0)*u+cos(a)*j; star(c,x,y,6-i*0.35,s.col,al*(1-i*0.07),p*4+i,4); }
+      at(c,s.x1,s.y1,0,()=>{ const w=15+3*q; c.strokeStyle=rgba(s.col,al); c.lineWidth=2.2; c.strokeRect(-w,-w*0.82,w*2,w*1.64); line(c,-w,0,w,0,rgba(s.col,al),2); line(c,0,-w*0.82,0,w*0.82,rgba(s.col,al),2);
+        c.beginPath(); c.moveTo(0,-w*0.82); c.bezierCurveTo(-w*1.3,-w*1.65,-w*1.4,-w*0.4,0,-w*0.82); c.bezierCurveTo(w*1.3,-w*1.65,w*1.4,-w*0.4,0,-w*0.82); c.stroke(); });
+      ring(c,s.x1,s.y1,22*q,rgba(s.col,al*0.7),2); },
+    // Michael：一把横在目标上的厚斩肉刀，不是通用小刀
+    trueMichael(c,s,p,al){ const q=ease(min(1,p*1.8)), a=s.a;
+      at(c,s.x1,s.y1,a,()=>{ const L=56*q; poly(c,[[20,0],[-L*0.15,-11],[-L,-23],[-L+8,0],[-L,23],[-L*0.15,11]],rgba('225,232,245',al*0.78),rgba('255,255,255',al),2); line(c,-L*0.86,0,12,0,rgba('88,99,121',al*0.85),3.4); disc(c,-L*0.86,0,4.8,rgba('190,200,215',al)); });
+      for(let i=0;i<4;i++){ const u=(i+1)/5, x=s.x0+(s.x1-s.x0)*u, y=s.y0+(s.y1-s.y0)*u; star(c,x,y,11*(1-p*0.6),s.col,al*0.45,i+p,s.sd%2?4:5); }
+      star(c,s.x1,s.y1,25*(1-p*0.5),s.col,al*0.75,s.sd,6); },
+    // 西格玛男人：两道眼睛射线中间的 Σ 符与准星
+    sigmaMan(c,s,p,al){ const q=ease(min(1,p*2.2)), a=s.a, nx=-sin(a), ny=cos(a), ex=s.x0+(s.x1-s.x0)*q, ey=s.y0+(s.y1-s.y0)*q;
+      for(const k of [-1,1]) line(c,s.x0+nx*k*7,s.y0+ny*k*7,ex+nx*k*7,ey+ny*k*7,rgba('255,65,95',al*0.4),3);
+      line(c,s.x0,s.y0,ex,ey,rgba('255,190,200',al*0.8),1.5);
+      const mx=s.x0+(s.x1-s.x0)*0.62, my=s.y0+(s.y1-s.y0)*0.62;
+      at(c,mx,my,a+PI/2,()=>{ c.strokeStyle=rgba('255,80,110',al); c.lineWidth=3.5; c.lineJoin='round'; c.beginPath(); c.moveTo(9,-12); c.lineTo(-7,-12); c.lineTo(4,0); c.lineTo(-7,12); c.lineTo(9,12); c.stroke(); });
+      star(c,s.x1,s.y1,24*(1-p*0.5),s.col,al*0.8,s.sd,4); ring(c,s.x1,s.y1,20*(1-p*0.4),rgba('255,90,120',al),2.4); },
+    // 百变怪：五色折光梭
+    shapeshift(c,s,p,al){ const a=s.a, C=['255,110,160','255,220,90','110,235,160','100,180,255','190,140,255'];
+      for(let i=0;i<5;i++){ const o=(i-2)*7*(1-p*0.25); line(c,s.x0-sin(a)*o,s.y0+cos(a)*o,s.x0-sin(a)*o+cos(a)*(s.x1-s.x0)*ease(p),s.y0+cos(a)*o+sin(a)*(s.y1-s.y0)*ease(p),rgba(C[i],al*0.62),2.2); }
+      for(let i=0;i<5;i++){ const g=i*TAU/5+p*2; ring(c,s.x1+cos(g)*18*ease(p),s.y1+sin(g)*18*ease(p),7+3*sin(p*PI+i),rgba(C[i],al),1.8); }
+      star(c,s.x1,s.y1,16*(1-p),s.col,al*0.8,s.sd,5); },
+    // 分裂小鬼：四个小紫鬼点向四方退开，再在终点炸开
+    splitImp(c,s,p,al){ const a=s.a, q=ease(p);
+      for(let i=0;i<4;i++){ const g=a+i*PI/2+s.sd*0.1, x=s.x1+cos(g)*(8+q*30), y=s.y1+sin(g)*(8+q*30); disc(c,x,y,3.4*(1-p*0.5),rgba(s.col,al)); ring(c,x,y,8+q*12,rgba(s.col,al*0.7),1.8); }
+      star(c,s.x1,s.y1,22*(1-p*0.5),s.col,al*0.8,s.sd,4); }
   };
   function strike(k,x0,y0,x1,y1,col,ex){ if(!STRIKE[k]) k='beam'; if(strikes.length>60) strikes.shift(); strikes.push(Object.assign({k,x0,y0,x1,y1,col,a:Math.atan2(y1-y0,x1-x0),t:0,dur:DUR[k]||0.3,sd:Math.floor(rnd()*1000),flip:rnd()<0.5},ex||{})); }
 
@@ -133,7 +180,7 @@ const FX=(function(){
     slasher:'knife', astralGuard:'star', meteorTear:'star', palace:'slash', groupChat:'slash', mark:'flame', hiddenForce:'punch', deduce:'ripple', blink:'dash', breakBead:'punch', williamCells:'tentacle', wushiBell:'punch', heartDomain:'spear',
     fortune:'slash', lingeringPoison:'ghost', ghostRealm:'claw', painChain:'slash', prophet:'beam', originWill:'ripple', spacetime:'rift', soulDevour:'stick', counter:'ripple', drain:'drain', geneLock:'claw' };
   const HCOL={ chargeNuke:'190,120,255' };
-  Object.assign(HIT,{ deathMark:'deathline', ququSplit:'punch', sixtySeven:'sky', verityGift:'star', trueMichael:'knife', sigmaMan:'beam' });   // 我们的五个原创/重做机制也套用同一套出手特效
+  Object.assign(HIT,{ deathMark:'deathMark', ququSplit:'ququSplit', sixtySeven:'sixtySeven', verityGift:'verityGift', trueMichael:'trueMichael', sigmaMan:'sigmaMan', shapeshift:'shapeshift', splitImp:'splitImp' });   // 我们的原创机制用专用出手特效
 
   /* ---------- 身上的装束。back 画在球后面，front 画在球前面。t 时间，a 朝向，r 半径，o 这个角色的记录 ---------- */
   const orbit=(f,n,R,sp,fn,ph)=>{ for(let i=0;i<n;i++){ const g=T()*sp+(ph||0)+i*TAU/n; fn(f.x+cos(g)*R,f.y+sin(g)*R,g,i); } };
@@ -304,7 +351,7 @@ const FX=(function(){
       else if(ty==='verityGift' && f.sk.horror){ kind='claw'; col='255,120,90'; }
       if(ty==='blink') strike(kind,b.x,b.y,f.x,f.y,col); else strike(kind,f.x,f.y,b.x,b.y,col,ex); }
     o.beam=k.beam;
-    if(k.ray && k.ray!==o.ray){ if(ty==='sixtySeven'){ const a=k.ray.a||0, L=k.ray.len||Math.max(W,H)*4; strike('sky',f.x,f.y,f.x+cos(a)*L,f.y+sin(a)*L,'255,225,130',{w:(s.beamW||8)*3}); } else strike(ty==='groupChat'?'bigslash':'beam',f.x,f.y,k.ray.x,k.ray.y,ty==='groupChat'?'255,150,80':'255,235,170'); o.ray=k.ray; }
+    if(k.ray && k.ray!==o.ray){ if(ty==='sixtySeven'){ const a=k.ray.a||0, L=k.ray.len||Math.max(W,H)*4; strike('sixtySeven',f.x,f.y,f.x+cos(a)*L,f.y+sin(a)*L,'255,225,130',{w:(s.beamW||8)*3}); } else strike(ty==='groupChat'?'bigslash':'beam',f.x,f.y,k.ray.x,k.ray.y,ty==='groupChat'?'255,150,80':'255,235,170'); o.ray=k.ray; }
     if(ty==='revolver'){ if(o.kt!==undefined && k.t>o.kt+0.1){ const g=o.a+0.45, q=f.r/21, x=f.x+cos(g)*(f.r+5)+cos(o.a)*20*q, y=f.y+sin(g)*(f.r+5)+sin(o.a)*20*q; strike('muzzle',x,y,x+cos(o.a)*9,y+sin(o.a)*9,'255,190,90'); } o.kt=k.t; }
     if(ty==='snipe'){ if(k.shot && k.shot!==o.shot){ strike('tracer',f.x,f.y,k.shot.x,k.shot.y,'255,235,200'); } o.shot=k.shot; }
     if(ty==='prophet'){ if(k.ctr && k.ctr!==o.ctr) strike('knife',f.x,f.y,k.ctr.x,k.ctr.y,'150,235,255'); o.ctr=k.ctr; }

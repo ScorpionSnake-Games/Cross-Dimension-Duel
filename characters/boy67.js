@@ -28,11 +28,20 @@ registerSkill('sixtySeven', {
   drawOver(f, ctx, s){
     const k=f.sk;
     if(k.ray){
-      const a=Math.max(0, k.ray.t/0.35), ex=f.x+Math.cos(k.ray.a)*k.ray.len, ey=f.y+Math.sin(k.ray.a)*k.ray.len;
+      const a=Math.max(0, k.ray.t/0.35), a0=k.ray.a, nx=-Math.sin(a0), ny=Math.cos(a0), L=Math.min(k.ray.len, Math.hypot(W,H)*2), ex=f.x+Math.cos(a0)*L, ey=f.y+Math.sin(a0)*L;
       ctx.save(); ctx.globalAlpha=a;
-      for(const [w,col] of [[16,'rgba(255,196,40,.35)'],[7,'rgba(255,230,150,.85)'],[2.5,'rgba(255,255,255,.95)']]){
-        ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(ex,ey); ctx.strokeStyle=col; ctx.lineWidth=w; ctx.stroke();
+      for(const sd of [-1,1]){                         // 两条分节金轨，不是普通直线光束
+        ctx.beginPath();
+        for(let d=0; d<L; d+=22){ const off=sd*6+Math.sin(d*0.11-battleT*18)*2.5, x=f.x+Math.cos(a0)*d+nx*off, y=f.y+Math.sin(a0)*d+ny*off; if(d) ctx.lineTo(x,y); else ctx.moveTo(x,y); }
+        ctx.strokeStyle='rgba(255,205,60,.82)'; ctx.lineWidth=2; ctx.stroke();
       }
+      ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(ex,ey); ctx.strokeStyle='rgba(255,248,210,.88)'; ctx.lineWidth=1.4; ctx.stroke();
+      for(let i=0;i<7;i++){ const d=42+i*92; if(d>L) break; const x=f.x+Math.cos(a0)*d, y=f.y+Math.sin(a0)*d;
+        ctx.save(); ctx.translate(x,y); ctx.rotate(a0); ctx.fillStyle='rgba(255,205,55,.95)'; ctx.strokeStyle='rgba(255,255,255,.95)'; ctx.lineWidth=1.1;
+        ctx.beginPath(); ctx.moveTo(0,-6); ctx.lineTo(8,0); ctx.lineTo(0,6); ctx.lineTo(-8,0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      }
+      ctx.font='bold 13px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      for(let i=0;i<5;i++){ const d=118+i*165; if(d>L) break; ctx.fillStyle='rgba(255,235,160,.95)'; ctx.fillText('67',f.x+Math.cos(a0)*d,f.y+Math.sin(a0)*d); }
       ctx.restore();
     }
     if(f.c.dmgImmune && f.c.dmgImmune(f)){            // 计数6：完全免伤，画个护罩
