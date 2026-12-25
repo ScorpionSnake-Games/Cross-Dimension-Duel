@@ -8,7 +8,7 @@ const ROOMS={
   cus:'bal', from:null, fairNo:0, fairPct:'', fairTxt:'',      // 房间里自制角色的规则：bal 强制平衡、off 不能用、free 不限制；from 是平衡前的原版编号
   // 正在打的这一局（挂在 ONLINE.drv 上，引擎按这几个名字来问）
   INTRO:5, num:0, live:null, turns:[], step:0, sender:null, lastIn:'', sent:false,
-  ver(){ return '3.'+ONLINE.ver()+'.'+statKey()+'.'+TEAMBAL.ver; },          // 版本和数值不一样的人不会进到同一间房
+  ver(){ return '3.'+ONLINE.ver()+'.'+(ONLINE.officialCompat ? ONLINE.officialStatKey : statKey())+'.'+TEAMBAL.ver; },   // 正版互通时使用官方数值指纹
   $(id){ return document.getElementById(id); },
   say(zh,en){ this.msg=L(zh,en); this.draw(); },
   async api(path, body){ const r=await fetch(this.url+path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||('HTTP '+r.status)); return j; },

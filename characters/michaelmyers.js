@@ -70,10 +70,13 @@ registerSkill('trueMichael', {
     }
     for(const u of f.enemies()){                           // 所有带印记的敌人（不只当前锁定目标）都显示层数
       const m=f.sk.marks.get(u)||0; if(m<=0) continue;
-      const label=L('印'+m,'Mark '+m);
-      ctx.save(); ctx.textAlign='center'; ctx.font='bold 12px sans-serif';
-      ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,.8)'; ctx.strokeText(label, u.x, u.y-u.r-27);
-      ctx.fillStyle='#ffb4aa'; ctx.fillText(label, u.x, u.y-u.r-27); ctx.restore();
+      const label=L('印记 '+m+' 层','Marks: '+m);
+      ctx.save(); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font='bold 13px sans-serif';
+      const bw=ctx.measureText(label).width+12, bx=u.x-bw/2, by=u.y-u.r-45;
+      ctx.fillStyle='rgba(46,14,20,.9)'; ctx.fillRect(bx,by,bw,19);
+      ctx.strokeStyle='rgba(255,125,112,.95)'; ctx.lineWidth=1.2; ctx.strokeRect(bx,by,bw,19);
+      ctx.fillStyle='#ffd6cc'; ctx.fillText(label,u.x,by+10);
+      ctx.restore();
     }
     if(f.sk.tpFx>0){ ctx.beginPath(); ctx.arc(f.x,f.y,f.r+5+(0.25-f.sk.tpFx)*30,0,6.283); ctx.strokeStyle='rgba(230,230,255,'+(f.sk.tpFx/0.25)+')'; ctx.lineWidth=2.5; ctx.stroke(); }
     if(f.sk.reviveT>0){
@@ -85,6 +88,6 @@ registerSkill('trueMichael', {
 registerHero({ id:'michaelmyers', pack:3, color:'#d9e2ec', emblem:'mask', name:'迈克尔·迈尔斯', short:'迈克尔', src:'月光光心慌慌',
   size:'中', hp:'中', speed:'中', contact:'低', straightSeek:true,
   skill:{type:'trueMichael', dmg:'高', range:'小', cd:10, markDmg:1, tpDist:85, reviveAt:100, wait0:0.1, waitStep:0.2},
-  desc:'真正的 Michael Myers：普通血量，近战。开局追最近的敌人并一直直线移动（不绕圈）。每次成功复活后，他的第一次命中会给那个人叠 1 层印记（没打中或被闪避就留到下一次）。每层印记让他对该目标多造成 100% 伤害：1层2倍、2层3倍……索敌优先印记最多的目标，一样多就选最近的。与目标的距离超过 85 就瞬移到距离 85（85 大于近战范围）。血量降到100及以下会开始蓄力（蓄力期间不无敌、照常受伤，可以被击杀），蓄满后满血复活并清空状态：蓄力依次为0.1、0.3、0.5、0.7…秒，每次更久。一刀很重，但攻击间隔10秒。',
+  desc:'真正的 Michael Myers：普通血量，近战。开局追最近的敌人并一直直线移动（不绕圈）。每次成功复活后，他的第一次命中会给那个人叠 1 层印记（没打中或被闪避就留到下一次）。每层印记让他对该目标多造成 100% 伤害：1层2倍、2层3倍……索敌优先印记最多的目标，一样多就选最近的（红圈是当前锁定目标，其他有印记的人头顶会一直显示「印记 N 层」）。与目标的距离超过 85 就瞬移到距离 85（85 大于近战范围）。血量降到100及以下会开始蓄力（蓄力期间不无敌、照常受伤，可以被击杀），蓄满后满血复活并清空状态：蓄力依次为0.1、0.3、0.5、0.7…秒，每次更久。一刀很重，但攻击间隔10秒。',
   i18n:{name:'Michael Myers', short:'Michael', src:'Halloween',
-    desc:'The real Michael Myers: normal HP, melee. Starts on the nearest enemy and always moves straight at the target (no circling). After every successful revive, his first successful hit on an enemy adds 1 Mark to that enemy (a miss or dodge does not consume it). Each Mark makes him deal +100% damage to that target: 1 Mark = 2x, 2 Marks = 3x, and so on. He hunts the enemy with the most Marks, breaking ties by nearest. Whenever the distance to his target exceeds 85, he teleports to exactly 85 away (85 is beyond his melee reach). At 100 HP or less he starts charging: not invulnerable, still takes damage and can be killed; if he survives, he revives at full HP with all statuses cleared. Charge times are 0.1s, 0.3s, 0.5s, 0.7s... longer each time. His knife hit is heavy, with a 10s attack cooldown.'} });
+    desc:'The real Michael Myers: normal HP, melee. Starts on the nearest enemy and always moves straight at the target (no circling). After every successful revive, his first successful hit on an enemy adds 1 Mark to that enemy (a miss or dodge does not consume it). Each Mark makes him deal +100% damage to that target: 1 Mark = 2x, 2 Marks = 3x, and so on. He hunts the enemy with the most Marks, breaking ties by nearest (the red dashed ring marks his current target; every marked enemy keeps a “Marks: N” label above their head). Whenever the distance to his target exceeds 85, he teleports to exactly 85 away (85 is beyond his melee reach). At 100 HP or less he starts charging: not invulnerable, still takes damage and can be killed; if he survives, he revives at full HP with all statuses cleared. Charge times are 0.1s, 0.3s, 0.5s, 0.7s... longer each time. His knife hit is heavy, with a 10s attack cooldown.'} });
