@@ -13,6 +13,7 @@ registerSkill('trueMichael', {
   badges:(s,L,T)=>[L('每层印记+100%伤害','+100% damage per mark'), L('复活后首次命中+1印记','First hit after each revive: +1 Mark'), L('追印记最多的','Hunts the most-marked')],
   tick(f,dt,s){
     const k=f.sk;
+    if(k.beam){ k.beam.t-=dt; if(k.beam.t<=0) k.beam=null; }
     // 索敌：印记最多优先；一样多就选最近的
     let e=null, bestM=-1, bestD=Infinity;
     for(const u of f.enemies()){

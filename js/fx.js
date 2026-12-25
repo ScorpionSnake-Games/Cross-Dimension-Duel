@@ -113,6 +113,7 @@ const FX=(function(){
     slasher:'knife', astralGuard:'star', meteorTear:'star', palace:'slash', groupChat:'slash', mark:'rune', hiddenForce:'punch', deduce:'ripple', blink:'dash', breakBead:'punch', williamCells:'tentacle', wushiBell:'punch', heartDomain:'spear',
     fortune:'slash', lingeringPoison:'ghost', ghostRealm:'claw', painChain:'slash', prophet:'beam', originWill:'ripple', spacetime:'rift', soulDevour:'stick', counter:'ripple', drain:'drain', geneLock:'claw' };
   const HCOL={ chargeNuke:'190,120,255' };
+  Object.assign(HIT,{ deathMark:'deathline', ququSplit:'punch', sixtySeven:'sky', verityGift:'star', trueMichael:'knife' });   // 我们的五个原创/重做机制也套用同一套出手特效
 
   /* ---------- 身上的装束。back 画在球后面，front 画在球前面。t 时间，a 朝向，r 半径，o 这个角色的记录 ---------- */
   const orbit=(f,n,R,sp,fn,ph)=>{ for(let i=0;i<n;i++){ const g=T()*sp+(ph||0)+i*TAU/n; fn(f.x+cos(g)*R,f.y+sin(g)*R,g,i); } };
@@ -238,6 +239,14 @@ const FX=(function(){
     thirdEye(c,f){ at(c,f.x,f.y-f.r*0.72,PI/2,()=>eye(c,0,0,6.5,'235,150,40',1)); }, execute(c,f){ disc(c,f.x,f.y,2.6+sin(T()*5),'rgba(255,60,90,.95)'); },
     ghostRealm(c,f){ at(c,f.x,f.y-f.r*0.72,PI/2,()=>eye(c,0,0,6,'210,20,30',1)); }, shield(c,f){ if(f.shield>0){ c.beginPath(); for(let i=0;i<6;i++){ const g=i*PI/3+PI/6; c[i?'lineTo':'moveTo'](f.x+cos(g)*(f.r+9),f.y+sin(g)*(f.r+9)); } c.closePath(); c.fillStyle=rgba('255,205,100',.14); c.fill(); } }
   };
+  // 我们的原创 / 重做角色也使用同一套 FX 皮肤
+  BACK.deathMark=(c,f,s)=>{ orbit(f,4,f.r+9,1.2,(x,y,g,i)=>{ disc(c,x,y,2.8+i*0.2,'rgba(175,185,200,.85)'); ring(c,x,y,4.2,'rgba(80,90,105,.65)',1); }); if(f.revived) upflame(c,f,4,10,'150,160,175',.4); };
+  BACK.ququSplit=(c,f)=>{ ghosts(f,rec(f),(x,y,u)=>disc(c,x,y,f.r*0.8*u,rgba('235,225,150',.18*u))); for(let i=0;i<3;i++){ const g=T()*1.4+i*TAU/3; star(c,f.x+cos(g)*(f.r+7),f.y+sin(g)*(f.r+7),3.2,'235,225,150',.7,T()+i,4); } };
+  BACK.sixtySeven=(c,f,s)=>{ const n=f.sk.count||0; for(let i=0;i<7;i++){ const g=-PI/2+i*TAU/7; disc(c,f.x+cos(g)*(f.r+8),f.y+sin(g)*(f.r+8),2.2,rgba(i<n?'255,220,90':'110,105,80',.75)); } if(n===6) ring(c,f.x,f.y,f.r+5,'rgba(160,225,255,.75)',2,T()*2,T()*2+4.3); if(n===7) for(let i=0;i<4;i++){ const g=i*PI/2+T(); flame(c,f.x+cos(g)*(f.r+3),f.y+sin(g)*(f.r+3),g,17,4.5,'255,225,120',.85); } };
+  BACK.verityGift=(c,f)=>{ if(f.sk.horror){ wing(c,f,'175,35,45',.55,f.r*1.7,0.16*sin(T()*7)); upflame(c,f,6,22,'175,30,40',.6); } else orbit(f,3,f.r+9,0.75,(x,y,g,i)=>star(c,x,y,3.4,'255,220,110',.7,T()+i,4)); };
+  BACK.trueMichael=(c,f)=>{ ghosts(f,rec(f),(x,y,u)=>disc(c,x,y,f.r*0.82*u,rgba('32,35,45',.2*u))); if(f.sk.reviveT>0) ring(c,f.x,f.y,f.r+9,'rgba(230,230,245,.5)',2,T()*3,T()*3+4.8); };
+  FRONT.deathMark=(c,f,s,a)=>{ hand(f,a,f.r*2,(x,y,d,L)=>at(c,x,y,d,()=>{ line(c,-L*0.4,0,L*0.25,0,'rgba(46,50,60,.98)',4); poly(c,[[L*0.22,-5],[L*0.46,0],[L*0.22,5],[L*0.12,0]],'rgba(220,230,240,.98)','rgba(45,52,65,.95)',1.2); })); };
+  FRONT.trueMichael=(c,f,s,a)=>{ const p=held(f,a+0.7,4); at(c,p[0],p[1],a,()=>{ line(c,-12,0,0,0,'rgba(60,44,36,.98)',5); poly(c,[[0,-4],[21,-2.5],[27,2],[0,4]],'rgba(232,238,246,.98)','rgba(60,66,80,.95)',1.2); }); };
   // 召唤物按角色 id 取
   const IDBACK={ pet(c,f){ ears(c,f,'rgba(110,180,50,.98)'); const g=T()*7; line(c,f.x-f.r*0.8,f.y+f.r*0.5,f.x-f.r*1.6,f.y+f.r*0.2+4*sin(g),'rgba(110,180,50,.95)',4); }, doudou(c,f){ ears(c,f,'rgba(240,235,225,.98)'); line(c,f.x-f.r*0.8,f.y+f.r*0.4,f.x-f.r*1.5,f.y-f.r*0.2+4*sin(T()*14),'rgba(240,235,225,.98)',5); },
     minion(c,f){ ring(c,f.x,f.y-f.r-4,f.r*0.6,'rgba(120,255,225,.85)',2); wing(c,f,'90,225,200',.5,f.r*1.6,0.15*sin(T()*9)); }, paperman(c,f){ slip(c,f.x,f.y,0.12*sin(T()*8),f.r*2.3,f.r*2.7,.9,'70,130,60'); } };
@@ -271,9 +280,10 @@ const FX=(function(){
       else if(ty==='demonBuddha'){ kind=k.demon?'claw':'punch'; col=k.demon?'220,50,70':'255,220,130'; }
       else if(ty==='fortune' && k.slash>0) kind='bigslash';
       else if(ty==='mecha' && !k.had) kind='punch';
+      else if(ty==='verityGift' && f.sk.horror){ kind='claw'; col='255,120,90'; }
       if(ty==='blink') strike(kind,b.x,b.y,f.x,f.y,col); else strike(kind,f.x,f.y,b.x,b.y,col,ex); }
     o.beam=k.beam;
-    if(k.ray && k.ray!==o.ray) strike(ty==='groupChat'?'bigslash':'beam',f.x,f.y,k.ray.x,k.ray.y,ty==='groupChat'?'255,150,80':'255,235,170'); o.ray=k.ray;
+    if(k.ray && k.ray!==o.ray){ if(ty==='sixtySeven'){ const a=k.ray.a||0, L=k.ray.len||Math.max(W,H)*4; strike('sky',f.x,f.y,f.x+cos(a)*L,f.y+sin(a)*L,'255,225,130',{w:(s.beamW||8)*3}); } else strike(ty==='groupChat'?'bigslash':'beam',f.x,f.y,k.ray.x,k.ray.y,ty==='groupChat'?'255,150,80':'255,235,170'); o.ray=k.ray; }
     if(ty==='revolver'){ if(o.kt!==undefined && k.t>o.kt+0.1){ const g=o.a+0.45, q=f.r/21, x=f.x+cos(g)*(f.r+5)+cos(o.a)*20*q, y=f.y+sin(g)*(f.r+5)+sin(o.a)*20*q; strike('muzzle',x,y,x+cos(o.a)*9,y+sin(o.a)*9,'255,190,90'); } o.kt=k.t; }
     if(ty==='snipe'){ if(k.shot && k.shot!==o.shot){ strike('tracer',f.x,f.y,k.shot.x,k.shot.y,'255,235,200'); } o.shot=k.shot; }
     if(ty==='prophet'){ if(k.ctr && k.ctr!==o.ctr) strike('knife',f.x,f.y,k.ctr.x,k.ctr.y,'150,235,255'); o.ctr=k.ctr; }
