@@ -1,9 +1,9 @@
-// characters/boy67.js  67男孩：469血（7个67），每次受伤固定67；计数器每0.75秒+1，6免伤，7闪单体并射出一道贯穿全场的光束。
+// characters/boy67.js  67男孩：469血（7个67），每次受伤固定67；计数器每1秒+1，6免伤，7闪单体并射出一道贯穿全场的光束。
 registerSkill('sixtySeven', {
   ai:'chase', beamColor:'255,220,90',
   state:(s)=>({count:0, ct:s.every, ray:null}),
   rewind:['count','ct'],                 // 春秋蝉回溯时，计数和倒计时一起倒流
-  badges:(s,L,T)=>[L('受伤固定67','Takes exactly 67/hit'), L('每0.75秒计数+1','Count +1 every 0.75s'), L('6免伤·7闪单体+光束','6: immune · 7: dodge + beam')],
+  badges:(s,L,T)=>[L('受伤固定67','Takes exactly 67/hit'), L('每1秒计数+1','Count +1 every 1s'), L('6免伤·7闪单体+光束','6: immune · 7: dodge + beam')],
   tickAlways(f, dt, s){
     if(!f.alive()) return;
     const k=f.sk;
@@ -11,7 +11,7 @@ registerSkill('sixtySeven', {
     k.ct -= dt;
     while(k.ct<=0){
       k.ct += s.every;
-      k.count=(k.count+1)%(s.maxCount+1);        // 0→1→…→7→0，每0.75秒加一
+      k.count=(k.count+1)%(s.maxCount+1);        // 0→1→…→7→0，每1秒加一
       if(k.count===7) this.fire(f, s);           // 到7的瞬间射出一道无限长光束
     }
     if(k.count===7) f.dodgeT=Math.max(f.dodgeT, 0.05);   // 计数7：闪避单体（非持续、非AoE）伤害
@@ -49,7 +49,7 @@ registerSkill('sixtySeven', {
 registerHero({ id:'boy67', pack:3, color:'#f4c430', emblem:'sixtyseven', name:'67男孩', src:'原创·哈利',
   size:'中', hpRaw:469, speed:'中', contact:'低', dmgFixed:67,
   dmgImmune:(f)=>f.sk.count===6,
-  skill:{type:'sixtySeven', every:0.75, maxCount:7, beamW:9, nuke:99999},
-  desc:'67男孩：469血（7个67）。每次受伤固定掉67血（不按原伤害大小结算）。计数器每0.75秒+1，0→1→…→7→0循环：计数6时完全免伤；计数7时闪避所有单体直接伤害（不闪持续伤害和范围伤害），并立刻朝最近的敌人射出一道贯穿全场的光束，造成和罗峰一样的99999伤害。',
+  skill:{type:'sixtySeven', every:1, maxCount:7, beamW:9, nuke:99999},
+  desc:'67男孩：469血（7个67）。每次受伤固定掉67血（不按原伤害大小结算）。计数器每1秒+1，0→1→…→7→0循环：计数6时完全免伤；计数7时闪避所有单体直接伤害（不闪持续伤害和范围伤害），并立刻朝最近的敌人射出一道贯穿全场的光束，造成和罗峰一样的99999伤害。',
   i18n:{name:'67 Boy', src:'Original by Harry',
-    desc:'67 Boy: 469 HP (7x67); every hit deals exactly 67 to him. A counter ticks up every 0.75s and loops 0→1→…→7→0. At 6 he takes no damage at all. At 7 he dodges single-target direct hits (not damage over time or AoE) and fires an infinite-length beam at the nearest enemy for 99999 damage, the same as Luo Feng.'} });
+    desc:'67 Boy: 469 HP (7x67); every hit deals exactly 67 to him. A counter ticks up every 1s and loops 0→1→…→7→0. At 6 he takes no damage at all. At 7 he dodges single-target direct hits (not damage over time or AoE) and fires an infinite-length beam at the nearest enemy for 99999 damage, the same as Luo Feng.'} });
