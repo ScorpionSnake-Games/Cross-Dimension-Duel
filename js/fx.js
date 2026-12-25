@@ -113,7 +113,7 @@ const FX=(function(){
     slasher:'knife', astralGuard:'star', meteorTear:'star', palace:'slash', groupChat:'slash', mark:'rune', hiddenForce:'punch', deduce:'ripple', blink:'dash', breakBead:'punch', williamCells:'tentacle', wushiBell:'punch', heartDomain:'spear',
     fortune:'slash', lingeringPoison:'ghost', ghostRealm:'claw', painChain:'slash', prophet:'beam', originWill:'ripple', spacetime:'rift', soulDevour:'stick', counter:'ripple', drain:'drain', geneLock:'claw' };
   const HCOL={ chargeNuke:'190,120,255' };
-  Object.assign(HIT,{ deathMark:'deathline', ququSplit:'punch', sixtySeven:'sky', verityGift:'star', trueMichael:'knife' });   // 我们的五个原创/重做机制也套用同一套出手特效
+  Object.assign(HIT,{ deathMark:'deathline', ququSplit:'punch', sixtySeven:'sky', verityGift:'star', trueMichael:'knife', sigmaMan:'beam' });   // 我们的五个原创/重做机制也套用同一套出手特效
 
   /* ---------- 身上的装束。back 画在球后面，front 画在球前面。t 时间，a 朝向，r 半径，o 这个角色的记录 ---------- */
   const orbit=(f,n,R,sp,fn,ph)=>{ for(let i=0;i<n;i++){ const g=T()*sp+(ph||0)+i*TAU/n; fn(f.x+cos(g)*R,f.y+sin(g)*R,g,i); } };

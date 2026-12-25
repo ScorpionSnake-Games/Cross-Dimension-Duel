@@ -46,7 +46,7 @@ function verityFace(f, ctx, stage){
 registerSkill('verityGift', {
   ai:'chase', beamColor:'245,210,70',
   init:(s)=>s.cd,
-  state:(s)=>({gifts:0, ct:0, lives:0, horror:false, giftFx:0, lastGift:null}),
+  state:(s)=>({gifts:0, ct:0, lives:0, horror:false, giftFx:0, giftTextT:0, lastGift:null}),
   rewind:['gifts','ct','lives','horror'],          // 被春秋蝉回溯时，礼物进度和复活次数一起倒流
   badges:(s,L,T)=>[L('每5秒送礼','Gift every 5s'), L('礼物：永久+20%伤害 +25%血量 +20%速度','Gift: permanent +20% dmg / +25% HP / +20% speed'), L('3礼后变成恐怖形态','Horror form after 3 gifts')],
   canRevive(f,s){ return (f.sk.lives||0)>0; },
@@ -71,6 +71,7 @@ registerSkill('verityGift', {
     if(!f.alive()) return;
     const k=f.sk;
     if(k.giftFx>0) k.giftFx-=dt;
+    if(k.giftTextT>0) k.giftTextT-=dt;
     if(k.horror) return;
     k.ct-=dt;
     while(k.ct<=0){
@@ -78,7 +79,7 @@ registerSkill('verityGift', {
       if(k.gifts<s.giftCount){
         const tg=this.gift(f,s);
         if(!tg){ k.ct=0.2; break; }                // 没有目标，下帧再试
-        k.gifts++; k.lives++; k.lastGift=tg; k.giftFx=0.45;
+        k.gifts++; k.lives++; k.lastGift=tg; k.giftFx=0.45; k.giftTextT=2.4;
       } else { this.becomeHorror(f,s); break; }   // 第4次不再送，变恐怖形态
     }
   },
@@ -98,9 +99,23 @@ registerSkill('verityGift', {
   drawOver(f, ctx, s){
     const k=f.sk, stage=k.horror?3:Math.max(0,Math.min(2,k.gifts-1));
     verityFace(f, ctx, stage);
-    if(k.giftFx>0 && k.lastGift && k.lastGift.alive()){
-      ctx.save(); ctx.globalAlpha=.65; ctx.strokeStyle='rgba(255,225,130,.9)'; ctx.lineWidth=2; ctx.setLineDash([4,4]);
-      ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(k.lastGift.x,k.lastGift.y); ctx.stroke(); ctx.restore();
+    if(k.giftTextT>0 && k.lastGift && k.lastGift.alive()){
+      const e=k.lastGift, a=Math.min(1,k.giftTextT/0.35);
+      ctx.save(); ctx.globalAlpha=.55+a*.45; ctx.strokeStyle='rgba(255,225,130,.9)'; ctx.lineWidth=2; ctx.setLineDash([4,4]);
+      ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(e.x,e.y); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+      // 把这份礼物具体加成了什么，直接写在收礼者头上
+      const label=L('礼物：伤害 +'+Math.round(s.dmgGain*100)+'% · 生命上限 +'+Math.round(s.hpGain*100)+'% · 速度 +'+Math.round(s.spdGain*100)+'%',
+        'Gift: +'+Math.round(s.dmgGain*100)+'% damage · +'+Math.round(s.hpGain*100)+'% max HP · +'+Math.round(s.spdGain*100)+'% speed');
+      ctx.save(); ctx.globalAlpha=a; ctx.font='bold 12px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+      const maxW=Math.min(250,W-20), lines=wrapLines(ctx,label,maxW,2);
+      let tw=0; for(const l of lines) tw=Math.max(tw,ctx.measureText(l).width);
+      const w=Math.ceil(Math.min(maxW,tw+12)), lh=15, h=lines.length*lh+8;
+      const bx=Math.max(4,Math.min(W-w-4,e.x-w/2)); let by=e.y-e.r-32-h;
+      if(by<4) by=e.y+e.r+32;
+      ctx.fillStyle='rgba(45,32,8,.92)'; ctx.fillRect(bx,by,w,h);
+      ctx.strokeStyle='rgba(255,225,130,.95)'; ctx.lineWidth=1.3; ctx.strokeRect(bx,by,w,h);
+      ctx.fillStyle='#fff0b3'; lines.forEach((l,i)=>ctx.fillText(l,bx+w/2,by+17+i*lh));
+      ctx.restore();
     }
     ctx.save(); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font='bold 11px sans-serif';
     const txt=k.horror ? L('恐怖形态','HORROR') : L('礼 '+k.gifts+'/3 · 命 '+k.lives,'Gift '+k.gifts+'/3 · Lives '+k.lives);

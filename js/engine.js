@@ -764,11 +764,12 @@ function rollDmg(base, atk){
   return v * (1+extra);
 }
 // 统一掉血入口：先扣护盾，破盾后才扣血。所有伤害都走这里
-function hurt(f, amt){
+function hurt(f, amt, src){
   if(amt<=0 || f.downT>0) return;                           // 倒地等复活的人不再挨打
   if(f.c.dmgImmune && f.c.dmgImmune(f)) return;              // 67男孩：计数器6时完全免伤
   // 机制钩子：受伤时机制可自行处理（如细胞分裂——不掉血而是分裂）。返回 true = 已接管，不走常规掉血
   if(f.mechDef && f.mechDef.onHurt && f.mechDef.onHurt(f, amt, f.mechP)) return;
+  f._lastHurtBy = src || null;                             // 致命伤/击杀记录来源（西格玛男人等）
   if(f.markT>0) amt *= f.markMul;                          // 苏铭·魔印：受到伤害放大
   if(recMode && amt>=1) floaters.push({x:f.x, y:f.y-f.r-4, v:amt, t:0.85});  // 飘伤害数字
   if(f.erode) amt *= (1 + 0.06*f.erode);                   // 春秋蝉·时光侵蚀：每层+6%受伤
@@ -791,7 +792,7 @@ function spreadEnt(src, dst){
 // 张衍·反震：把一部分伤害弹回攻击者（反伤本身不再触发反伤，避免无限循环）
 function doReflect(f, amt, atk){
   const rf = (f.c.reflect||0) + (f.counterT>0 ? (f.c.counterRatio||1) : 0);
-  if(rf>0 && atk && atk!==f && atk.alive && atk.alive()) hurt(atk, amt*rf);
+  if(rf>0 && atk && atk!==f && atk.alive && atk.alive()) hurt(atk, amt*rf, f);
 }
 // 单体攻击的额外落空判定：气运（概率落空）/ 星魂护体（挡掉一次，不论多大）。AoE 不走这里
 function luckOrBlock(f){
@@ -807,13 +808,15 @@ function damage(f, amt, cdTable, cdKey, cd, atk){
     cdTable[cdKey]=cd;
   }
   if(luckOrBlock(f)) return false;
-  const v=rollDmg(amt, atk); hurt(f, v); doReflect(f, v, atk); return true;
+  if(atk && atk.c.skill.femaleBonus && f.gender==='f') amt *= 1+atk.c.skill.femaleBonus;   // 西格玛男人：对女性 +500%
+  const v=rollDmg(amt, atk); hurt(f, v, atk); doReflect(f, v, atk); return true;
 }
 // 单体命中：可被闪避（近战/飞剑/子弹用）。AoE 直接调 hurt，不可闪避
 function hitSingle(f, base, atk){
   if(f.dodgeT>0) return false;
   if(luckOrBlock(f)) return false;
-  const v=rollDmg(base, atk); hurt(f, v); doReflect(f, v, atk); return true;
+  if(atk && atk.c.skill.femaleBonus && f.gender==='f') base *= 1+atk.c.skill.femaleBonus;   // 西格玛男人：对女性 +500%
+  const v=rollDmg(base, atk); hurt(f, v, atk); doReflect(f, v, atk); return true;
 }
 
 // 一方的平均剩余血量比例（含护盾，不算召唤物）
@@ -966,6 +969,14 @@ function update(dt){
       f.dodgeT=Math.max(f.dodgeT,0.8);            // 复活瞬间短暂闪避
       const d=SKILLS[f.c.skill.type]; if(d && d.onRevive) d.onRevive(f, f.c.skill);
     }
+  }
+  // --- 真实死亡（所有复活都处理完后）才触发 onKill ---
+  for(const f of fighters){
+    if(f.hp>0){ f._deathCounted=false; continue; }
+    if(f._deathCounted) continue;
+    f._deathCounted=true;
+    const killer=f._lastHurtBy, kd=killer && SKILLS[killer.c.skill.type];
+    if(kd && kd.onKill) kd.onKill(killer, f, killer.c.skill);
   }
   // --- 胜负判定 ---
   battleT+=dt;
