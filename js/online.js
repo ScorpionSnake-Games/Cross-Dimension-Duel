@@ -20,7 +20,7 @@ const ONLINE={
   drv:null,                                              // 大乱斗房间（js/rooms.js）正在打的时候挂在这里，下面几个函数就转给它
   useSeeded(){ if(this.seeded){ Math.random=this.seeded; DMATH.on(); } }, useNative(){ Math.random=this.native; DMATH.off(); },      // 随机数和三角函数一起换（js/dmath.js）
   // 正版互通：房间服务器按版本指纹分房。这里报正版 main 58ba45b 的指纹，让本分支能和正版进同一间房。
-  // 正版没有我们的新增角色；跨版本时请只用正版也一致的角色（记得别选重做易辰 / 秦牧为screen时）。
+  // 正版没有我们的新增角色（含单独的新·易辰）；跨版本时只用正版也一致的角色（秦牧的AI我们改过，别选）。
   // 正版下一次更新后，这两个值要跟着更新。
   officialCompat:true, officialVer:'81.1dbst19.78.33', officialStatKey:'13lac7s',
   ver(){ if(this.officialCompat) return this.officialVer; const own=k=>!k.startsWith('u_'); return ROSTER.filter(c=>!c.custom).length+'.'+MATCHUP.ver+'.'+Object.keys(BALANCE_HP).filter(own).length+'.'+Object.keys(AI_PICK).filter(own).length; },   // 自制角色不算版本
