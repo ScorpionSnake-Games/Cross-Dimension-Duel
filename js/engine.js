@@ -1620,6 +1620,7 @@ function draw(){
   }
   // 盖在球体上层的技能绘制：角色文件里的 drawOver(f,ctx,s) 钩子（例如牢笼的栅栏要压在被关的人身上）
   for(const f of fighters){ const d=f.c.def; if(d && d.drawOver && f.alive()) d.drawOver(f, ctx, f.c.skill); }
+  if(typeof michaelMarkLabels==='function') michaelMarkLabels(ctx);   // 迈克尔印记层数最后画，不会被别的 drawOver 盖住
   if(HOOK.paint) HOOK.paint(ctx);
   FX.over(ctx);                                                        // 出手、命中、火星
   if(recMode || introT>0) drawRecOverlay();

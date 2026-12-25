@@ -68,16 +68,6 @@ registerSkill('trueMichael', {
       ctx.beginPath(); ctx.moveTo(e.x-7,e.y-e.r-22); ctx.lineTo(e.x+7,e.y-e.r-12); ctx.moveTo(e.x+7,e.y-e.r-22); ctx.lineTo(e.x-7,e.y-e.r-12); ctx.stroke();
       ctx.restore();
     }
-    for(const u of f.enemies()){                           // 所有带印记的敌人（不只当前锁定目标）都显示层数
-      const m=f.sk.marks.get(u)||0; if(m<=0) continue;
-      const label=L('印记 '+m+' 层','Marks: '+m);
-      ctx.save(); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font='bold 13px sans-serif';
-      const bw=ctx.measureText(label).width+12, bx=u.x-bw/2, by=u.y-u.r-45;
-      ctx.fillStyle='rgba(46,14,20,.9)'; ctx.fillRect(bx,by,bw,19);
-      ctx.strokeStyle='rgba(255,125,112,.95)'; ctx.lineWidth=1.2; ctx.strokeRect(bx,by,bw,19);
-      ctx.fillStyle='#ffd6cc'; ctx.fillText(label,u.x,by+10);
-      ctx.restore();
-    }
     if(f.sk.tpFx>0){ ctx.beginPath(); ctx.arc(f.x,f.y,f.r+5+(0.25-f.sk.tpFx)*30,0,6.283); ctx.strokeStyle='rgba(230,230,255,'+(f.sk.tpFx/0.25)+')'; ctx.lineWidth=2.5; ctx.stroke(); }
     if(f.sk.reviveT>0){
       const total=s.wait0+s.waitStep*f.sk.reviveN, prog=1-f.sk.reviveT/total;
@@ -85,6 +75,28 @@ registerSkill('trueMichael', {
     }
   }
 });
+function michaelMarkLabels(ctx){
+  for(const f of fighters){
+    if(!f.alive() || f.c.skill.type!=='trueMichael' || !f.sk.marks) continue;
+    const q=f.sk.prey; const qn=q && q.alive() ? (f.sk.marks.get(q)||0) : 0;
+    if(q && q.alive()){
+      const txt=L('猎物 '+(cShort(q.c))+' · 印记 '+qn+' 层','Prey '+(cShort(q.c))+' · Marks '+qn);
+      ctx.save(); ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.font='bold 11px sans-serif';
+      const w=ctx.measureText(txt).width+10, x=Math.max(4,Math.min(W-w-4,f.x-w/2)), y=Math.max(4,Math.min(H-17,f.y-f.r-57));
+      ctx.fillStyle='rgba(31,12,17,.86)'; ctx.fillRect(x,y,w,17); ctx.fillStyle='#ffc3b8'; ctx.fillText(txt,x+5,y+9); ctx.restore();
+    }
+    for(const u of f.enemies()){                           // 所有带印记的敌人（不只当前锁定目标）都显示层数
+      const m=f.sk.marks.get(u)||0; if(m<=0) continue;
+      const label=L('印记 '+m+' 层','Marks: '+m);
+      ctx.save(); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font='bold 13px sans-serif';
+      const bw=ctx.measureText(label).width+12, bx=Math.max(2,Math.min(W-bw-2,u.x-bw/2)), by=Math.max(2,Math.min(H-21,u.y-u.r-45));
+      ctx.fillStyle='rgba(46,14,20,.9)'; ctx.fillRect(bx,by,bw,19);
+      ctx.strokeStyle='rgba(255,125,112,.95)'; ctx.lineWidth=1.2; ctx.strokeRect(bx,by,bw,19);
+      ctx.fillStyle='#ffd6cc'; ctx.fillText(label,u.x,by+10);
+      ctx.restore();
+    }
+  }
+}
 registerHero({ id:'michaelmyers', pack:3, color:'#d9e2ec', emblem:'mask', name:'迈克尔·迈尔斯', short:'迈克尔', src:'月光光心慌慌',
   size:'中', hp:'中', speed:'中', contact:'低', straightSeek:true,
   skill:{type:'trueMichael', dmg:'高', range:'小', cd:10, markDmg:1, tpDist:85, reviveAt:100, wait0:0.1, waitStep:0.2},
