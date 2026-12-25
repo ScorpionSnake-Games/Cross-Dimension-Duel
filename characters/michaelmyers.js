@@ -67,11 +67,12 @@ registerSkill('trueMichael', {
       ctx.beginPath(); ctx.moveTo(e.x-7,e.y-e.r-22); ctx.lineTo(e.x+7,e.y-e.r-12); ctx.moveTo(e.x+7,e.y-e.r-22); ctx.lineTo(e.x-7,e.y-e.r-12); ctx.stroke();
       ctx.restore();
     }
-    for(const [u,m] of f.sk.marks){                       // 印记层数显示
-      if(!u.alive() || !m) continue;
+    for(const u of f.enemies()){                           // 所有带印记的敌人（不只当前锁定目标）都显示层数
+      const m=f.sk.marks.get(u)||0; if(m<=0) continue;
+      const label=L('印'+m,'Mark '+m);
       ctx.save(); ctx.textAlign='center'; ctx.font='bold 12px sans-serif';
-      ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,.72)'; ctx.strokeText('×'+m, u.x, u.y-u.r-27);
-      ctx.fillStyle='#ff9b8f'; ctx.fillText('×'+m, u.x, u.y-u.r-27); ctx.restore();
+      ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,.8)'; ctx.strokeText(label, u.x, u.y-u.r-27);
+      ctx.fillStyle='#ffb4aa'; ctx.fillText(label, u.x, u.y-u.r-27); ctx.restore();
     }
     if(f.sk.tpFx>0){ ctx.beginPath(); ctx.arc(f.x,f.y,f.r+5+(0.25-f.sk.tpFx)*30,0,6.283); ctx.strokeStyle='rgba(230,230,255,'+(f.sk.tpFx/0.25)+')'; ctx.lineWidth=2.5; ctx.stroke(); }
     if(f.sk.reviveT>0){
