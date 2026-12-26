@@ -52,14 +52,14 @@ hero({
   name: 'Michael Myers', src: 'Halloween', color: '#d9e2ec', emblem: 'mask',
   size: '中', speed: '中', hp: 127.5, contact: '低', ai: 'chase',
   tags: ['印记加伤', '低血蓄力', '复活后叠印记'],
-  desc: '真正的Michael Myers：直线追印记最多的猎物。1层印记不加伤害，2层2倍、3层3倍……从第2层起每层+100%。距离85以上瞬移到85。血量100以下蓄力，活着蓄满则满血复活并清空状态；开局和每次复活后的第一次命中各叠1层印记。重刀每10秒一次。'
+  desc: '真正的Michael Myers：直线追印记最多的猎物。1层印记不加伤害，2层2倍、3层3倍……从第2层起每层+100%。距离85以上瞬移到85。血量100以下蓄力，活着蓄满则满血复活并清空状态；开局和每次复活后的第一次命中各叠1层印记。重刀每8秒一次。'
 });
 let marksE=[];
 let marksN=[];
 let reviveN=0;
 let reviveT=0;
 let credit=1;
-let first=10;
+let first=8;
 let prey=null;
 function markOf(e){ for(let i=0;i<marksE.length;i++){ if(marksE[i]===e) return marksN[i]; } return 0; }
 function addMark(e){ for(let i=0;i<marksE.length;i++){ if(marksE[i]===e){ marksN[i]++; return; } } marksE.push(e); marksN.push(1); }
@@ -93,7 +93,7 @@ function tick(dt){
   walk(Math.atan2(e.y-me.y,e.x-me.x));
   if(dist(me,e)>85) blink(e);
   if(first>0){ first-=dt; return; }
-  if(dist(me,e)<45+e.r && cast(10)){
+  if(dist(me,e)<45+e.r && cast(8)){
     const stacks=markOf(e);
     if(hit(e,29*(1+(stacks>0?stacks-1:0)))){
       fx('slash',e.x,e.y,Math.atan2(e.y-me.y,e.x-me.x),38,'#ebebf5');
