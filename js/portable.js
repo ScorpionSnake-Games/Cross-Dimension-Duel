@@ -197,6 +197,175 @@ function draw(){
   if(!guardUsed) ring(me.x,me.y,me.r+6,'#ff5069',2.5,0.65);
 }
 `, balance: 1.3 }
+  , { code: `// Harry portable: verity
+hero({
+  name: 'Verity', src: 'Something系列', color: '#f2cc05', emblem: 'verity',
+  size: '中', speed: '中', hp: 60, contact: '低', ai: 'chase',
+  tags: ['每5秒送礼', '三选一永久加成', '三礼后恐怖形态'],
+  desc: 'Verity：低血量。开局立刻给最近的敌人送第1份礼物，之后每5秒再送1份。每份随机+20%伤害、+25%最大血量或+20%速度。每送礼自己得1次满血复活；3礼后第4次变恐怖形态：双倍血、速度+200%、近战伤害暴涨。'
+});
+let gifts=0;
+let lives=0;
+let ct=0;
+let horror=false;
+let giftTextT=0;
+let lastGift=null;
+let lastGiftType=0;
+function gift(){
+  const e=nearest(); if(!e) return false;
+  const type=Math.floor(rand(0,3));
+  lastGiftType=type;
+  lastGift=e;
+  giftTextT=2.4;
+  if(type===0){ e.data.vPow=Math.min(2,(e.data.vPow||1)*1.2); }
+  else if(type===1){ grow(e.maxHp*0.25,e); }
+  else { e.data.vSpd=Math.min(2,(e.data.vSpd||1)*1.2); }
+  if(type!==1) boost(e,{power:e.data.vPow||1,speed:e.data.vSpd||1},10);
+  gifts++; lives++;
+  fx('ring',e.x,e.y,38,'#f5d246');
+  return true;
+}
+function becomeHorror(){
+  horror=true;
+  grow(me.maxHp,me);
+  me.haste=3;
+  me.ram=3;
+  fx('boom',me.x,me.y,70,'#ff7168');
+}
+function tick(dt){
+  if(giftTextT>0) giftTextT-=dt;
+  if(!horror){
+    ct-=dt;
+    if(ct<=0){
+      ct+=5;
+      if(gifts<3){ if(!gift()) ct=0.2; }
+      else becomeHorror();
+    }
+  }
+  for(const e of enemies()){
+    if(e.data.vPow || e.data.vSpd) boost(e,{power:e.data.vPow||1,speed:e.data.vSpd||1},1);
+  }
+  const e=nearest();
+  if(e && dist(me,e)<45+e.r && cast(1.3)){
+    hit(e,horror?100:9);
+    fx('slash',e.x,e.y,angle(me,e),horror?48:20,horror?'#ff7168':'#f2cc05');
+  }
+}
+function die(){
+  if(lives>0){
+    lives--;
+    heal(me,me.maxHp-me.hp);
+    dodge(0.8);
+  }
+}
+function draw(){
+  if(!horror){
+    const p=1-ct/5; if(p>=0 && p<=1) arc(me.x,me.y,me.r+5,-1.5708,-1.5708+6.2832*p,'#f8d75f',2.5,0.75);
+  }
+  text(me.x,me.y-me.r-24,horror?'恐怖形态':'礼 '+gifts+'/3 · 命 '+lives,horror?'#ff7168':'#ffecaa',11,0.95);
+  if(giftTextT>0 && lastGift && lastGift.alive){
+    const kind=lastGiftType===0?'礼物：伤害 +20%':(lastGiftType===1?'礼物：生命上限 +25%':'礼物：速度 +20%');
+    text(lastGift.x,lastGift.y-lastGift.r-32,kind,'#fff0b3',12,Math.min(1,giftTextT/0.4));
+  }
+}
+`, balance: 1.53 }
+  , { code: `// Harry portable: boy67
+hero({
+  name: '67男孩', src: '原创·哈利', color: '#f4c430', emblem: 'sixtyseven',
+  size: '中', speed: '中', hp: 469, contact: '低', ai: 'chase',
+  tags: ['受伤固定67', '每秒计数', '7层光束'],
+  desc: '67男孩：469血。每次受伤固定67。计数器每秒+1，0到7循环。计数6完全免伤；计数7闪避单体并朝最近敌人射贯穿光束（99999）。'
+});
+let cnt=0;
+let fired7=false;
+let lastHp=469;
+let pendingRescue=0;
+let dying=false;
+function fire(){
+  const e=nearest(); if(!e) return;
+  const a=angle(me,e);
+  const old=me.power; me.power=8;
+  for(let k=0;k<3;k++){
+    line(me.x,me.y,me.x+Math.cos(a)*2000,me.y+Math.sin(a)*2000,18,99999);
+    if(!e.alive) break;
+  }
+  me.power=old;
+  fx('beam',me.x,me.y,me.x+Math.cos(a)*900,me.y+Math.sin(a)*900,'#ffe066');
+}
+function tick(dt){
+  cnt=Math.floor(time)%8;
+  if(cnt===7){
+    dodge(0.05);
+    if(!fired7){ fired7=true; fire(); }
+  } else fired7=false;
+  lastHp=me.hp;
+}
+function hurt(amount,who){
+  if(dying) return;
+  const after=me.hp;
+  if(cnt===6){
+    if(after>0) heal(me,amount);
+    else pendingRescue=lastHp;
+    lastHp=me.hp;
+    return;
+  }
+  const pre=after>0 ? after+amount : lastHp;
+  const want=pre-67;
+  pendingRescue=want>0?want:0;
+  if(after>0){
+    if(want>after) heal(me,want-after);
+    else if(want<after){
+      if(want<=0){ dying=true; burn(me,300,0.2); }
+      else pay(after-want);
+    }
+  }
+  lastHp=me.hp;
+}
+function die(){
+  if(pendingRescue>0){ const t=pendingRescue; pendingRescue=0; dying=false; heal(me,t); lastHp=me.hp; }
+}
+function draw(){
+  text(me.x,me.y-me.r-23,cnt+'/7','#ffe066',12,0.95);
+  if(cnt===6) ring(me.x,me.y,me.r+8,'#aae1ff',3,0.95);
+}
+`, balance: 1 }
+  , { code: `// Harry portable: shapeshifter
+hero({
+  name: '百变怪', src: 'harry原创', color: '#9b7bff', emblem: 'mirror',
+  size: '中', speed: '中', hp: 150, contact: '低', ai: 'chase',
+  tags: ['随机变身', '借技能', '每5秒更换'],
+  desc: '百变怪：开局立刻随机变成一名官方角色，借来他的技能与外观（copySkill/look）；之后每5秒再变成另一名。血量比例保持。'
+});
+let forms=[];
+let formName='';
+let nextT=0;
+function getForms(){
+  if(forms.length) return;
+  forms=heroes().filter(function(n){
+    return n!=='区区' && n!=='67男孩' && n!=='Verity' && n!=='迈克尔·迈尔斯' && n!=='西格玛男人' && n!=='新·易辰' && n!=='百变怪' && n!=='分裂小鬼';
+  });
+}
+function morph(){
+  getForms(); if(!forms.length) return;
+  let idx=Math.floor(rand(0,forms.length));
+  let nm=forms[idx];
+  for(let t=0;t<4 && nm===formName;t++){
+    idx=Math.floor(rand(0,forms.length)); nm=forms[idx];
+  }
+  formName=nm;
+  dropSkill();
+  copySkill(nm,{power:1});
+  look(nm);
+  nextT=time+5;
+  fx('ring',me.x,me.y,42,'#9b7bff');
+}
+function start(){ morph(); }
+function tick(dt){ if(time>=nextT) morph(); }
+function draw(){
+  if(formName) text(me.x,me.y-me.r-24,'变 '+formName,'#d8ccff',11,0.95);
+  else ring(me.x,me.y,me.r+3,'#9b7bff',2,0.7);
+}
+`, balance: 1 }
 ];
 (function(){
   const _boot=boot;

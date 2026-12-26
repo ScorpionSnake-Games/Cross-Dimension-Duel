@@ -35,6 +35,30 @@
    "hp": 150,
    "balance": 1.3,
    "id": "u_1mzw7pt"
+  },
+  {
+   "v": 2,
+   "code": "// Harry portable: verity\nhero({\n  name: 'Verity', src: 'Something系列', color: '#f2cc05', emblem: 'verity',\n  size: '中', speed: '中', hp: 60, contact: '低', ai: 'chase',\n  tags: ['每5秒送礼', '三选一永久加成', '三礼后恐怖形态'],\n  desc: 'Verity：低血量。开局立刻给最近的敌人送第1份礼物，之后每5秒再送1份。每份随机+20%伤害、+25%最大血量或+20%速度。每送礼自己得1次满血复活；3礼后第4次变恐怖形态：双倍血、速度+200%、近战伤害暴涨。'\n});\nlet gifts=0;\nlet lives=0;\nlet ct=0;\nlet horror=false;\nlet giftTextT=0;\nlet lastGift=null;\nlet lastGiftType=0;\nfunction gift(){\n  const e=nearest(); if(!e) return false;\n  const type=Math.floor(rand(0,3));\n  lastGiftType=type;\n  lastGift=e;\n  giftTextT=2.4;\n  if(type===0){ e.data.vPow=Math.min(2,(e.data.vPow||1)*1.2); }\n  else if(type===1){ grow(e.maxHp*0.25,e); }\n  else { e.data.vSpd=Math.min(2,(e.data.vSpd||1)*1.2); }\n  if(type!==1) boost(e,{power:e.data.vPow||1,speed:e.data.vSpd||1},10);\n  gifts++; lives++;\n  fx('ring',e.x,e.y,38,'#f5d246');\n  return true;\n}\nfunction becomeHorror(){\n  horror=true;\n  grow(me.maxHp,me);\n  me.haste=3;\n  me.ram=3;\n  fx('boom',me.x,me.y,70,'#ff7168');\n}\nfunction tick(dt){\n  if(giftTextT>0) giftTextT-=dt;\n  if(!horror){\n    ct-=dt;\n    if(ct<=0){\n      ct+=5;\n      if(gifts<3){ if(!gift()) ct=0.2; }\n      else becomeHorror();\n    }\n  }\n  for(const e of enemies()){\n    if(e.data.vPow || e.data.vSpd) boost(e,{power:e.data.vPow||1,speed:e.data.vSpd||1},1);\n  }\n  const e=nearest();\n  if(e && dist(me,e)<45+e.r && cast(1.3)){\n    hit(e,horror?100:9);\n    fx('slash',e.x,e.y,angle(me,e),horror?48:20,horror?'#ff7168':'#f2cc05');\n  }\n}\nfunction die(){\n  if(lives>0){\n    lives--;\n    heal(me,me.maxHp-me.hp);\n    dodge(0.8);\n  }\n}\nfunction draw(){\n  if(!horror){\n    const p=1-ct/5; if(p>=0 && p<=1) arc(me.x,me.y,me.r+5,-1.5708,-1.5708+6.2832*p,'#f8d75f',2.5,0.75);\n  }\n  text(me.x,me.y-me.r-24,horror?'恐怖形态':'礼 '+gifts+'/3 · 命 '+lives,horror?'#ff7168':'#ffecaa',11,0.95);\n  if(giftTextT>0 && lastGift && lastGift.alive){\n    const kind=lastGiftType===0?'礼物：伤害 +20%':(lastGiftType===1?'礼物：生命上限 +25%':'礼物：速度 +20%');\n    text(lastGift.x,lastGift.y-lastGift.r-32,kind,'#fff0b3',12,Math.min(1,giftTextT/0.4));\n  }\n}",
+   "name": "Verity",
+   "hp": 60,
+   "balance": 1.53,
+   "id": "u_1p7ba8w"
+  },
+  {
+   "v": 2,
+   "code": "// Harry portable: boy67\nhero({\n  name: '67男孩', src: '原创·哈利', color: '#f4c430', emblem: 'sixtyseven',\n  size: '中', speed: '中', hp: 469, contact: '低', ai: 'chase',\n  tags: ['受伤固定67', '每秒计数', '7层光束'],\n  desc: '67男孩：469血。每次受伤固定67。计数器每秒+1，0到7循环。计数6完全免伤；计数7闪避单体并朝最近敌人射贯穿光束（99999）。'\n});\nlet cnt=0;\nlet fired7=false;\nlet lastHp=469;\nlet pendingRescue=0;\nlet dying=false;\nfunction fire(){\n  const e=nearest(); if(!e) return;\n  const a=angle(me,e);\n  const old=me.power; me.power=8;\n  for(let k=0;k<3;k++){\n    line(me.x,me.y,me.x+Math.cos(a)*2000,me.y+Math.sin(a)*2000,18,99999);\n    if(!e.alive) break;\n  }\n  me.power=old;\n  fx('beam',me.x,me.y,me.x+Math.cos(a)*900,me.y+Math.sin(a)*900,'#ffe066');\n}\nfunction tick(dt){\n  cnt=Math.floor(time)%8;\n  if(cnt===7){\n    dodge(0.05);\n    if(!fired7){ fired7=true; fire(); }\n  } else fired7=false;\n  lastHp=me.hp;\n}\nfunction hurt(amount,who){\n  if(dying) return;\n  const after=me.hp;\n  if(cnt===6){\n    if(after>0) heal(me,amount);\n    else pendingRescue=lastHp;\n    lastHp=me.hp;\n    return;\n  }\n  const pre=after>0 ? after+amount : lastHp;\n  const want=pre-67;\n  pendingRescue=want>0?want:0;\n  if(after>0){\n    if(want>after) heal(me,want-after);\n    else if(want<after){\n      if(want<=0){ dying=true; burn(me,300,0.2); }\n      else pay(after-want);\n    }\n  }\n  lastHp=me.hp;\n}\nfunction die(){\n  if(pendingRescue>0){ const t=pendingRescue; pendingRescue=0; dying=false; heal(me,t); lastHp=me.hp; }\n}\nfunction draw(){\n  text(me.x,me.y-me.r-23,cnt+'/7','#ffe066',12,0.95);\n  if(cnt===6) ring(me.x,me.y,me.r+8,'#aae1ff',3,0.95);\n}",
+   "name": "67男孩",
+   "hp": 469,
+   "balance": 1,
+   "id": "u_1eedw2d"
+  },
+  {
+   "v": 2,
+   "code": "// Harry portable: shapeshifter\nhero({\n  name: '百变怪', src: 'harry原创', color: '#9b7bff', emblem: 'mirror',\n  size: '中', speed: '中', hp: 150, contact: '低', ai: 'chase',\n  tags: ['随机变身', '借技能', '每5秒更换'],\n  desc: '百变怪：开局立刻随机变成一名官方角色，借来他的技能与外观（copySkill/look）；之后每5秒再变成另一名。血量比例保持。'\n});\nlet forms=[];\nlet formName='';\nlet nextT=0;\nfunction getForms(){\n  if(forms.length) return;\n  forms=heroes().filter(function(n){\n    return n!=='区区' && n!=='67男孩' && n!=='Verity' && n!=='迈克尔·迈尔斯' && n!=='西格玛男人' && n!=='新·易辰' && n!=='百变怪' && n!=='分裂小鬼';\n  });\n}\nfunction morph(){\n  getForms(); if(!forms.length) return;\n  let idx=Math.floor(rand(0,forms.length));\n  let nm=forms[idx];\n  for(let t=0;t<4 && nm===formName;t++){\n    idx=Math.floor(rand(0,forms.length)); nm=forms[idx];\n  }\n  formName=nm;\n  dropSkill();\n  copySkill(nm,{power:1});\n  look(nm);\n  nextT=time+5;\n  fx('ring',me.x,me.y,42,'#9b7bff');\n}\nfunction start(){ morph(); }\nfunction tick(dt){ if(time>=nextT) morph(); }\nfunction draw(){\n  if(formName) text(me.x,me.y-me.r-24,'变 '+formName,'#d8ccff',11,0.95);\n  else ring(me.x,me.y,me.r+3,'#9b7bff',2,0.7);\n}",
+   "name": "百变怪",
+   "hp": 150,
+   "balance": 1,
+   "id": "u_17x28fu"
   }
  ]
 }
