@@ -172,7 +172,7 @@ const FX=(function(){
       for(let i=0;i<4;i++){ const g=a+i*PI/2+s.sd*0.1, x=s.x1+cos(g)*(8+q*30), y=s.y1+sin(g)*(8+q*30); disc(c,x,y,3.4*(1-p*0.5),rgba(s.col,al)); ring(c,x,y,8+q*12,rgba(s.col,al*0.7),1.8); }
       star(c,s.x1,s.y1,22*(1-p*0.5),s.col,al*0.8,s.sd,4); }
   };
-  function strike(k,x0,y0,x1,y1,col,ex){ if(!STRIKE[k]) k='beam'; if(strikes.length>60) strikes.shift(); strikes.push(Object.assign({k,x0,y0,x1,y1,col,a:Math.atan2(y1-y0,x1-x0),t:0,dur:DUR[k]||0.3,sd:Math.floor(rnd()*1000),flip:rnd()<0.5},ex||{})); }
+  function strike(k,x0,y0,x1,y1,col,ex){ if(!STRIKE[k]) k='beam'; if(strikes.length>60) strikes.shift(); if(window.SFX) SFX.strike(k,x0/W); strikes.push(Object.assign({k,x0,y0,x1,y1,col,a:Math.atan2(y1-y0,x1-x0),t:0,dur:DUR[k]||0.3,sd:Math.floor(rnd()*1000),flip:rnd()<0.5},ex||{})); }
 
   /* ---------- 每个机制用哪种出手特效（颜色默认取它的 beamColor）---------- */
   const HIT={ skyChain:'chain', shackles:'punch', spiritFire:'flame', execute:'deathline', qixue:'punch', chronoCicada:'slash', enshrine:'paper', prison:'tentacle', mecha:'cannon', devourHeaven:'drain', abyssSun:'flame', spiritShock:'ripple',
@@ -362,18 +362,19 @@ const FX=(function(){
     for(const p of parts){ p.t+=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; const q=Math.pow(0.06,dt); p.vx*=q; p.vy*=q; } parts=parts.filter(p=>p.t<p.life);
     for(const s of strikes) s.t+=dt; strikes=strikes.filter(s=>s.t<s.dur);
     for(const f of fighters){ const o=rec(f), al=f.alive();
-      if(o.alive && !al){ burst(f.x,f.y,14,170,hexRgb(f.c.color),4,0.6,4); burst(f.x,f.y,8,60,'150,155,170',7,0.7,2); }
+      if(o.alive && !al){ o.fell=now; if(window.SFX && !f.isSummon) SFX.play('down',0.8,f.x/W); burst(f.x,f.y,14,170,hexRgb(f.c.color),4,0.6,4); burst(f.x,f.y,8,60,'150,155,170',7,0.7,2); }
       if(!o.alive && al) burst(f.x,f.y,14,130,G,2.6,0.6,1);
       o.alive=al; if(!al){ o.hp=f.hp+f.shield; continue; }
       let e=null, bd=1e9; for(const u of fighters) if(u.team!==f.team && u.alive()){ const d=(u.x-f.x)*(u.x-f.x)+(u.y-f.y)*(u.y-f.y); if(d<bd){ bd=d; e=u; } }
       if(e){ let d=Math.atan2(e.y-f.y,e.x-f.x)-o.a; while(d>PI) d-=TAU; while(d<-PI) d+=TAU; o.a+=d*min(1,dt*12); }       // 武器慢慢转向最近的敌人
       const h=f.hp+f.shield, lost=o.hp-h; o.hp=h;
+      if(lost>0 && window.SFX){ o.hurt=(o.hurt||0)+lost; if(o.hurt>=Math.max(3,f.maxHp*0.015)){ SFX.hit(o.hurt/f.maxHp, f.shield>0, f.x/W); o.hurt=0; } }      // 灼烧这种一点点掉的，攒够一下再响
       if(lost>=3){ const n=min(9,3+Math.round(lost/7)), g=e?Math.atan2(f.y-e.y,f.x-e.x):0, col=f.shield>0?'255,215,130':'255,150,110'; for(let i=0;i<n;i++){ const q=g+(rnd()-0.5)*1.9, v=90+rnd()*150; puff(f.x+cos(q)*f.r*0.7,f.y+sin(q)*f.r*0.7,cos(q)*v,sin(q)*v,0.22+rnd()*0.22,2.4+min(2,lost/30),col,1); } }
       else if(lost<=-f.maxHp*0.05) for(let i=0;i<5;i++) puff(f.x+(rnd()-0.5)*f.r*1.8,f.y+(rnd()-0.3)*f.r,0,-45-rnd()*30,0.7,3,'120,235,150',3);
       o.tt+=dt; if(o.tt>0.035){ o.tt=0; o.trail.push([f.x,f.y]); if(o.trail.length>7) o.trail.shift(); }
       hitFx(f,o); }
     for(const ex of explosions) if(!exSeen.has(ex)){ let col='255,150,70', lo=false; for(const f of fighters) if(Math.hypot(f.x-ex.x,f.y-ex.y)<5 && ['nova','eternal','alchemy','aura','mecha','enshrine'].includes(f.c.skill.type)) col=f.c.skill.type==='mecha'?'255,160,70':hexRgb(f.c.color);
-      if(col==='255,150,70') lo=fighters.some(f=>f.c.skill.type==='projectileAoe'); exSeen.set(ex,{col,lo,sd:rnd()*100}); burst(ex.x,ex.y,12,ex.r*3.2,col,3,0.45,1); burst(ex.x,ex.y,4,ex.r,'120,110,110',8,0.6,2); }
+      if(col==='255,150,70') lo=fighters.some(f=>f.c.skill.type==='projectileAoe'); exSeen.set(ex,{col,lo,sd:rnd()*100}); if(window.SFX) SFX.play('boom',min(1,0.35+ex.r/160),ex.x/W); burst(ex.x,ex.y,12,ex.r*3.2,col,3,0.45,1); burst(ex.x,ex.y,4,ex.r,'120,110,110',8,0.6,2); }
   }
   /* ---------- 给引擎调用的几个入口 ---------- */
   function back(c,f){ const ty=f.c.skill.type, o=rec(f), s=f.c.skill; if(f.downT>0) return; c.save();
@@ -402,5 +403,5 @@ const FX=(function(){
       c.lineCap='butt'; });
     sword(c,x,y,a,34,'95,180,240',1); }
   function swing(c,f,s){ const R=f.r+s.reach, a0=f.sk.aim-s.arc/2, p=f.sk.swingProg, cur=a0+s.arc*p, al=p<0.6?1:1-(p-0.6)/0.4*0.6; c.save(); c.fillStyle=rgba('140,225,120',.3*al); c.beginPath(); c.arc(f.x,f.y,R,a0,cur); c.arc(f.x,f.y,R*0.55,cur,a0,true); c.closePath(); c.fill(); ring(c,f.x,f.y,R,rgba('220,255,205',al),3,max(a0,cur-0.9),cur); sword(c,f.x+cos(cur)*(R*0.58),f.y+sin(cur)*(R*0.58),cur,R*0.95,'120,210,100',1); c.restore(); }
-  return { element, sync, back, front, over, explosion, meteor, bullet, turn, flyingSword, swing, sword, chain, vine, bolt, beam, dragon, lotus, rune, star, spear, tentacle, reset, HIT, BACK, FRONT, count:()=>[strikes.length,parts.length] };
+  return { element, sync, back, front, over, explosion, meteor, bullet, turn, flyingSword, swing, sword, chain, vine, bolt, beam, dragon, lotus, rune, star, spear, tentacle, reset, HIT, BACK, FRONT, fell:f=>{ const o=seen.get(f); return !o || o.alive ? 1e9 : (o.fell||0); }, count:()=>[strikes.length,parts.length] };
 })();

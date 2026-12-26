@@ -26,9 +26,9 @@
   #topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 12px}
   #topbar .tools{display:flex;gap:6px}
   #topbar button{font-size:13px;padding:6px 10px}
-  #testpanel, #makerpanel, #roompanel{display:none;position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:50;align-items:center;justify-content:center}
-  #testpanel .box, #makerpanel .box, #roompanel .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:540px;width:92%;max-height:86vh;overflow:auto}
-  #testpanel h2, #makerpanel h2, #roompanel h2{margin:0 0 6px;font-size:17px}
+  #testpanel, #makerpanel, #roompanel, #setpanel, #sharepanel{display:none;position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:50;align-items:center;justify-content:center}
+  #testpanel .box, #makerpanel .box, #roompanel .box, #setpanel .box, #sharepanel .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:540px;width:92%;max-height:86vh;overflow:auto}
+  #testpanel h2, #makerpanel h2, #roompanel h2, #setpanel h2, #sharepanel h2{margin:0 0 6px;font-size:17px}
   /* 自制角色（js/custom.js） */
   #makerpanel .box, #roompanel .box{max-width:620px}
   #roompanel .rrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
@@ -58,6 +58,14 @@
   #testresults th,#testresults td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
   #testresults th{color:var(--dim);font-weight:600}
   #testresults .bar{height:8px;background:var(--accent);border-radius:4px;min-width:2px}
+  #topbar #settings{font-size:16px;line-height:1;padding:5px 9px}
+  #setpanel .sethead{display:flex;justify-content:space-between;align-items:center}
+  #setpanel .s{font-size:11px;color:var(--dim);flex-basis:100%}
+  .seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel2)}
+  .seg button{border:none;border-radius:0;background:none;padding:8px 13px}
+  .seg button.on{background:var(--accent);color:var(--on-accent);font-weight:700}
+  #sharebox p{font-size:13px;line-height:1.6;margin:6px 0} #sharebox .row{flex-wrap:wrap;gap:8px;margin-top:12px}
+  #sharebox textarea{width:100%;height:76px;background:var(--panel2);color:var(--dim);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12px;font-family:ui-monospace,monospace;word-break:break-all}
   h1{font-size:18px;margin:0;letter-spacing:1px}
   .muted{color:var(--dim)}
   button{font-family:inherit;cursor:pointer;border:1px solid var(--line);border-radius:8px;
@@ -79,6 +87,7 @@
   .team{display:flex;flex-wrap:wrap;gap:5px;min-height:26px;margin-bottom:8px;padding:4px;
     background:var(--sunk);border:1px dashed var(--line);border-radius:8px}
   .team:empty::before{content:attr(data-empty);color:var(--dim);font-size:11px;padding:2px 4px}
+  .bonds{font-size:11.5px;color:var(--dim);line-height:1.6} .bonds>div{margin:0 2px 6px} .bonds b{color:var(--gold)}
   .chip{font-size:12px;padding:3px 8px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);cursor:pointer}
   .chip:hover{border-color:var(--red);color:var(--red)}
   .side.L .chip{border-left:3px solid var(--accent)}
@@ -181,7 +190,7 @@
     #hud button{min-height:40px;padding:8px 14px}
     #result{padding:14px;width:100%}
     #result .row{flex-wrap:wrap;justify-content:center}
-    #testpanel .box, #makerpanel .box, #roompanel .box{padding:12px;width:96%}
+    #testpanel .box, #makerpanel .box, #roompanel .box, #setpanel .box, #sharepanel .box{padding:12px;width:96%}
     #makerpanel .mlab{flex-basis:100%}
   }
   @media (pointer:coarse){ #speedhint{display:none} }
@@ -195,9 +204,7 @@
       <button id="rooms" data-zh="联机" data-en="Online"></button>
       <button id="maker" data-zh="自制角色" data-en="Custom heroes"></button>
       <button id="gear" data-zh="强度测试" data-en="Power test"></button>
-      <button id="music" title="背景音乐 · Background music"></button>
-      <button id="theme" title="亮色 / 暗色 · Light / dark">☾</button>
-      <button id="lang" title="中 / EN">EN</button>
+      <button id="settings" title="设置 · Settings" aria-label="设置 · Settings">⚙&#xFE0E;</button>
     </div>
   </div>
 
@@ -205,6 +212,36 @@
   <div id="makerpanel"><div class="box" id="makerbox"></div></div>
   <!-- 联机大乱斗的房间（js/rooms.js） -->
   <div id="roompanel"><div class="box" id="roombox"></div></div>
+
+  <!-- ============ 设置（右上角齿轮，js/settings.js） ============ -->
+  <div id="setpanel"><div class="box">
+    <h2 class="sethead"><span data-zh="设置" data-en="Settings"></span><button id="setclose" data-zh="完成" data-en="Done"></button></h2>
+      <div class="field"><span class="lab" data-zh="语言" data-en="Language"></span><div class="body"><div class="seg" id="setlang"><button data-v="zh" data-zh="中文" data-en="中文"></button><button data-v="en" data-zh="English" data-en="English"></button></div></div></div>
+      <div class="field"><span class="lab" data-zh="主题" data-en="Theme"></span><div class="body"><div class="seg" id="settheme"><button data-v="light" data-zh="亮色" data-en="Light"></button><button data-v="dark" data-zh="暗色" data-en="Dark"></button><button data-v="system" data-zh="跟随系统" data-en="System"></button><button data-v="time" data-zh="跟随时间" data-en="By time"></button></div><span class="s" id="themehint" data-zh="跟随时间：早 7 点到晚 7 点用亮色" data-en="By time: light from 7 am to 7 pm"></span></div></div>
+      <div class="field"><span class="lab" data-zh="声音" data-en="Sound"></span><div class="body">
+          <label class="opt"><input type="checkbox" id="setmusic"><span><span class="t" data-zh="背景音乐" data-en="Music"></span><span class="s" data-zh="开着时也会录进视频" data-en="Also recorded into videos when on"></span></span></label>
+          <label class="opt"><input type="checkbox" id="setsfx"><span><span class="t" data-zh="打击音效" data-en="Hit sounds"></span><span class="s" data-zh="开着时也会录进视频" data-en="Also recorded into videos when on"></span></span></label>
+        </div></div>
+      <div class="field"><span class="lab" data-zh="画面" data-en="Effects"></span><div class="body">
+          <label class="opt"><input type="checkbox" id="setko"><span><span class="t" data-zh="KO 慢镜头" data-en="KO slow motion"></span><span class="s" data-zh="最后一击放慢并推近" data-en="Slows down and zooms in on the final blow"></span></span></label>
+          <label class="opt"><input type="checkbox" id="setnum"><span><span class="t" data-zh="显示具体数值" data-en="Show numbers"></span><span class="s" data-zh="角色卡上的体型、血量、速度、撞击带上数字" data-en="Adds numbers to size, HP, speed and ram on hero cards"></span></span></label>
+        </div></div>
+      <div class="field">
+        <span class="lab" data-zh="出片" data-en="Video"></span>
+        <div class="body">
+          <label class="opt"><input type="checkbox" id="recmode"><span><span class="t" data-zh="录制画面" data-en="Recording look"></span><span class="s" data-zh="大字名 · 飘伤害 · 开场卡 · 隐藏按钮" data-en="Big names · damage numbers · title card · no buttons"></span></span></label>
+          <label class="opt"><input type="checkbox" id="autorec"><span><span class="t" data-zh="自动录视频" data-en="Auto-record"></span><span class="s" data-zh="任何对局，打完自动存文件" data-en="Any match; saves a file when it ends"></span></span></label>
+          <label class="opt"><input type="checkbox" id="turborec"><span><span class="t" data-zh="极速录制" data-en="Turbo record"></span><span class="s" data-zh="快进渲染，成片仍是正常速度" data-en="Renders fast; video plays at normal speed"></span></span></label>
+          <select id="turboq" style="background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px" title="极速录制的画质 / Turbo record quality">
+            <option value="hd30" data-zh="1080p 30 帧" data-en="1080p 30 fps"></option>
+            <option value="sd30" data-zh="720p 30 帧（最快）" data-en="720p 30 fps (fastest)"></option>
+            <option value="hd60" data-zh="1080p 60 帧（最慢）" data-en="1080p 60 fps (slowest)"></option>
+          </select>
+        </div>
+      </div>
+  </div></div>
+  <!-- 分享链接（js/share.js） -->
+  <div id="sharepanel"><div class="box" id="sharebox"></div></div>
 
   <!-- ============ 强度测试台 ============ -->
   <div id="testpanel"><div class="box">
@@ -274,19 +311,6 @@
         <span class="lab" data-zh="组队房间" data-en="Team room"></span>
         <div class="body"><div id="online" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div></div>
       </div>
-      <div class="field">
-        <span class="lab" data-zh="出片" data-en="Video"></span>
-        <div class="body">
-          <label class="opt"><input type="checkbox" id="recmode"><span><span class="t" data-zh="录制画面" data-en="Recording look"></span><span class="s" data-zh="大字名 · 飘伤害 · 开场卡 · 隐藏按钮" data-en="Big names · damage numbers · title card · no buttons"></span></span></label>
-          <label class="opt"><input type="checkbox" id="autorec"><span><span class="t" data-zh="自动录视频" data-en="Auto-record"></span><span class="s" data-zh="任何对局，打完自动存文件" data-en="Any match; saves a file when it ends"></span></span></label>
-          <label class="opt"><input type="checkbox" id="turborec"><span><span class="t" data-zh="极速录制" data-en="Turbo record"></span><span class="s" data-zh="快进渲染，成片仍是正常速度" data-en="Renders fast; video plays at normal speed"></span></span></label>
-          <select id="turboq" style="align-self:center;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px" title="极速录制的画质 / Turbo record quality">
-            <option value="hd30" data-zh="1080p 30 帧" data-en="1080p 30 fps"></option>
-            <option value="sd30" data-zh="720p 30 帧（最快）" data-en="720p 30 fps (fastest)"></option>
-            <option value="hd60" data-zh="1080p 60 帧（最慢）" data-en="1080p 60 fps (slowest)"></option>
-          </select>
-        </div>
-      </div>
     </div>
     <div class="actions">
       <div class="grp">
@@ -341,12 +365,14 @@
   <div id="result">
     <h2 id="winnerText"></h2>
     <div class="muted" id="statLine"></div>
+    <div class="muted" id="sharedNote" style="display:none;font-size:12px"></div>
     <!-- 锦标赛结束后在这里画完整对阵树；平时隐藏 -->
     <div id="bracketBox" style="display:none;margin:14px 0 4px;max-width:100%;overflow:auto;">
       <canvas id="bracket"></canvas>
     </div>
     <div class="row">
       <button class="primary" id="rematch" data-zh="再战" data-en="Rematch"></button>
+      <button id="sharematch" data-zh="分享这一局" data-en="Share this match"></button>
       <button id="rechoose" data-zh="换人" data-en="Reselect"></button>
       <button id="dlbracket" style="display:none" data-zh="存对阵树" data-en="Save bracket"></button>
     </div>
@@ -360,8 +386,10 @@
 <script src="js/teambalance.js"></script>
 <script src="js/aipick.js"></script>
 <script src="js/tags.js"></script>
+<script src="js/bonds.js"></script>
 <script src="js/winrates.js"></script>
 <script src="js/bgm.js"></script>
+<script src="js/sfx.js"></script>
 <script src="js/dmath.js"></script>
 <script src="js/online.js"></script>
 <script src="js/pinyin.js"></script>
@@ -371,6 +399,8 @@
 <script src="js/script.js"></script>
 <script src="js/custom.js"></script>
 <script src="js/rooms.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/share.js"></script>
 
 <!-- 内容清单：加角色/地图/机制只改 manifest.js，本文件永久不用动 -->
 <script src="manifest.js"></script>

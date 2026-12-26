@@ -80,8 +80,7 @@ const CUSTOM=(function(){
     if(d.revive) h.revive={hpFrac:0.4, times:1}; if(d.unstoppable) h.unstoppable=true; if(d.dodge>0) h.luckDodge=d.dodge;
     h.baseHas={unstoppable:!!b.unstoppable, luckDodge:!!b.luckDodge, reflect:!!(b.reflect||b.counterRatio), capHit:!!b.capHit, critChance:b.critChance!==undefined};
     if(d.resist) h.resist=d.resist; if(d.regen) h.regen=d.regen; if(d.reflect) h.reflect=d.reflect; if(d.capHit) h.capHit=d.capHit; if(d.crit) h.critChance=d.crit;
-    if(d.atk){ h.atkMul=d.atk; if(h.windRam) h.windRam*=d.atk;       // 按档位取的伤害在 engine.js 的 tier 里乘；直接写成数字的伤害在这里乘
-      const ty=h.skill.type; for(const k in h.skill) if(typeof h.skill[k]==='number' && (['dps','burn','bite','poison','dot','bulletDmg','dmg0'].includes(k) || (ty==='deepBlue' && k==='dmgUp') || (['abyssSun','thirdEye'].includes(ty) && ['base','ramp','maxDps'].includes(k)))) h.skill[k]*=d.atk; }
+    if(d.atk) scaleSkill(h, d.atk);
     h.i18n={name:d.name, src:d.src, desc:d.desc};
     return h;
   }
@@ -345,7 +344,7 @@ const CUSTOM=(function(){
     const item=d=>{ const c=ROSTER.find(x=>x.id===d.id), t=builtin().find(x=>x.id===d.base), h=c||build(d);
       return el('div',{className:'item',style:c?'':'opacity:.5'},[ heroAvatar(h,34),
         el('div',{style:'flex:1;min-width:0'},[ el('div',{className:'nm',text:d.name}), el('div',{className:'sub',text:(d.code ? L('代码角色','Coded hero') : L('模板：','Template: ')+(t?cName(t):d.base))+' · '+L('血量 ','HP ')+Math.round(d.hp*d.balance)}) ]),
-        el('button',{text:L('编辑','Edit'),onclick:()=>d.code?editCode(d):edit(d)}), el('button',{text:L('下载','Download'),onclick:()=>download(d)}),
+        el('button',{text:L('编辑','Edit'),onclick:()=>d.code?editCode(d):edit(d)}), el('button',{text:L('下载','Download'),onclick:()=>download(d)}), window.SHARE ? el('button',{text:L('分享链接','Share link'),onclick:()=>SHARE.hero(d)}) : null,
         el('button',{text:L('删除','Delete'),onclick:()=>{ if(confirm(L('删除「'+d.name+'」？','Delete "'+d.name+'"?'))){ remove(d.id); msg=''; list(); } }}) ]); };
     for(const d of defs) if(!mods.of[d.id]) b.appendChild(item(d));
     for(const m of [...new Set(defs.map(d=>mods.of[d.id]).filter(Boolean))]){ const mine=defs.filter(d=>mods.of[d.id]===m), on=!mods.off.includes(m), sw=el('input',{type:'checkbox',checked:on,onchange:()=>{ setMod(m,sw.checked); msg=''; list(); }});
@@ -482,6 +481,7 @@ const CUSTOM=(function(){
   // 接到页面上：按钮、开局时加载存档
   const btn=document.getElementById('maker'); if(btn) btn.onclick=open;
   { const _boot=boot; boot=function(){ _boot(); load(); }; }
-  return { load, clean, upsert, remove, download, importText, defsFor, adopt, fair, tourOn, autoBalance, open, close, list:()=>defs.slice(),
+  const info=d=>d.code ? headOf(SCRIPT.compile(d.code).head) : d;                // 给分享面板看的名字和介绍
+  return { info, load, clean, upsert, remove, download, importText, defsFor, adopt, fair, tourOn, autoBalance, open, close, list:()=>defs.slice(),
            draft, firstBase, toText, bounds, strOpts, label:lab, AIS, aiName, findAI, TRAITS, traitOff, traitName, TIER, HP, DODGE, builtin };
 })();

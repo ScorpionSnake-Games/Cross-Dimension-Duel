@@ -1,10 +1,10 @@
 // js/bgm.js  对战背景音乐：用 Web Audio 现场合成，不带任何音频文件
 // 150 BPM，A 小调。结构：4 小节前奏 → A 段 8 小节（琶音 + 主题）→ B 段 8 小节（高八度旋律）→ 回到 A 段循环
-// 主界面和实时对战都播放（第一次点击或按键之后才能出声）；极速录制和强度测试是离线跑的，不出声。开关记在 localStorage。
+// 主界面和实时对战都播放（第一次点击或按键之后才能出声）；强度测试不出声；极速录制时不播，录完再把同一首离线合成进视频。开关记在 localStorage。
 (function(){
   const KEY='ctdz_music';
   let on=(()=>{ try{ return localStorage.getItem(KEY)!=='0'; }catch(e){ return true; } })();
-  let ac=null, master=null, noiseBuf=null, timer=null, nextT=0, step=0;
+  let ac=null, master=null, noiseBuf=null, bus=null, tap=null, timer=null, nextT=0, step=0;
   const BPM=150, S16=60/BPM/4;
   const hz=m=>440*Math.pow(2,(m-69)/12);
 
@@ -74,17 +74,25 @@
       step++; if(step>=TOTAL) step=LOOP_FROM;
     }
   }
+  const hiss=c=>{ const b=c.createBuffer(1, c.sampleRate, c.sampleRate), d=b.getChannelData(0); let q=1; for(let i=0;i<d.length;i++){ q=(q*16807)%2147483647; d[i]=q/1073741823.5-1; } return b; };
+  // 音乐和音效共用一个声音出口，实时录像时才能一起录进去
+  function shared(){ if(!ac){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return null; ac=new AC(); bus=ac.createGain(); bus.connect(ac.destination); } if(ac.state==='suspended') ac.resume(); return {ac, bus}; }
+  function track(){ if(!shared() || !ac.createMediaStreamDestination) return null; if(!tap){ tap=ac.createMediaStreamDestination(); bus.connect(tap); } return tap.stream.getAudioTracks()[0].clone(); }
+  // 极速录制用：前奏 + 循环段放两遍，离线合成一次；长视频就反复放第二遍那段（第一遍的尾音已经叠在里面，接得上）
+  const LOOP0=TOTAL*S16, LOOP1=(TOTAL+TOTAL-LOOP_FROM)*S16;
+  async function render(rate){ const c=new OfflineAudioContext(2, Math.round(LOOP1*rate), rate), g=c.createGain(), k=c.createDynamicsCompressor(), keep=[ac,master,noiseBuf]; k.threshold.value=-16; k.ratio.value=5; k.attack.value=0.004; k.release.value=0.16; g.gain.value=0.6; g.connect(k); k.connect(c.destination);
+    try{ ac=c; master=g; noiseBuf=hiss(c); for(let i=0;i*S16<LOOP1-0.001;i++) playStep(i<TOTAL ? i : LOOP_FROM+(i-TOTAL), i*S16); } finally { [ac,master,noiseBuf]=keep; }
+    return c.startRendering(); }
+  function put(c, dst, buf, from){ const s=c.createBufferSource(); s.buffer=buf; s.loop=true; s.loopStart=LOOP0; s.loopEnd=LOOP1; s.connect(dst); s.start(0, from<LOOP1 ? from : LOOP0+(from-LOOP0)%(LOOP1-LOOP0)); }
   function start(){
     if(!on || timer) return;
     if((typeof turbo!=='undefined' && turbo) || (typeof headless!=='undefined' && headless)) return;
-    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
     try{
-      if(!ac){
-        ac=new AC();
+      if(!master){
+        if(!shared()) return;
         const comp=ac.createDynamicsCompressor(); comp.threshold.value=-16; comp.ratio.value=5; comp.attack.value=0.004; comp.release.value=0.16;
-        master=ac.createGain(); master.gain.value=0.0001; master.connect(comp); comp.connect(ac.destination);
-        noiseBuf=ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
-        const d=noiseBuf.getChannelData(0); let q=1; for(let i=0;i<d.length;i++){ q=(q*16807)%2147483647; d[i]=q/1073741823.5-1; }     // 不用 Math.random：开局时它是联机两边对好的，音乐不能去动它的顺序
+        master=ac.createGain(); master.gain.value=0.0001; master.connect(comp); comp.connect(bus);
+        noiseBuf=hiss(ac);     // 不用 Math.random：开局时它是联机两边对好的，音乐不能去动它的顺序
       }
       if(ac.state==='suspended') ac.resume();
       master.gain.cancelScheduledValues(ac.currentTime);
@@ -97,23 +105,13 @@
     if(ac && master){ try{ master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(Math.max(0.0001,master.gain.value), ac.currentTime);
       master.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime+0.3); }catch(e){} }
   }
-  function label(){
-    const b=document.getElementById('music'); if(!b) return;
-    const zh=(typeof LANG==='undefined' || LANG==='zh');
-    b.textContent = zh ? (on?'音乐 开':'音乐 关') : (on?'Music on':'Music off');
-    b.style.opacity = on ? '' : '.55';
-  }
   function toggle(){
     on=!on; try{ localStorage.setItem(KEY, on?'1':'0'); }catch(e){}
-    label();
     if(!on) stop(); else start();
   }
-  window.BGM={ start, stop, toggle, label, isOn:()=>on, isPlaying:()=>!!timer, node:()=>master };
+  window.BGM={ start, stop, toggle, isOn:()=>on, shared, track, render, put, isPlaying:()=>!!timer, node:()=>master };
 
-  // 引擎在 startBattle / applyLang 里调用 BGM.start / label
-  const btn=document.getElementById('music'); if(btn) btn.onclick=toggle;
   // 主界面也播：浏览器不允许没有用户操作就出声，所以等第一次点击或按键再开始
   const first=()=>{ start(); if(timer || !on){ removeEventListener('pointerdown',first,true); removeEventListener('keydown',first,true); } };
   addEventListener('pointerdown',first,true); addEventListener('keydown',first,true);
-  label();
 })();

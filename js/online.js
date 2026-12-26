@@ -19,11 +19,13 @@ const ONLINE={
   rng(seed){ let a=seed>>>0; return ()=>{ a=(a+0x6D2B79F5)>>>0; let t=a; t=Math.imul(t^(t>>>15), t|1); t^=t+Math.imul(t^(t>>>7), t|61); return ((t^(t>>>14))>>>0)/4294967296; }; },
   drv:null,                                              // 大乱斗房间（js/rooms.js）正在打的时候挂在这里，下面几个函数就转给它
   useSeeded(){ if(this.seeded){ Math.random=this.seeded; DMATH.on(); } }, useNative(){ Math.random=this.native; DMATH.off(); },      // 随机数和三角函数一起换（js/dmath.js）
-  // 正版互通：房间服务器按版本指纹分房。这里报正版 main 84f1d81 的指纹，让本分支能和正版进同一间房。
+  // 正版互通：房间服务器按版本指纹分房。这里报正版最新 main 的指纹，让本分支能和正版进同一间房。
   // 正版没有我们的新增角色（含单独的新·易辰）；跨版本时只用正版也一致的角色（秦牧的AI我们改过，别选）。
   // 正版下一次更新后，这两个值要跟着更新。
-  officialCompat:true, officialVer:'81.1dbst19.78.33.s2', officialStatKey:'13lac7s',
-  ver(){ if(this.officialCompat) return this.officialVer; const own=k=>!k.startsWith('u_'); return ROSTER.filter(c=>!c.custom).length+'.'+MATCHUP.ver+'.'+Object.keys(BALANCE_HP).filter(own).length+'.'+Object.keys(AI_PICK).filter(own).length+(typeof SCRIPT!=='undefined' ? '.s'+SCRIPT.VER : ''); },   // 自制角色不算版本
+  officialCompat:true, officialVer:'82.h8klm7.79.33.s3.b1', officialStatKey:'33e5s9',
+  // 自己一个人看的自动对战：也走固定步长 + 种子，这样能分享出去重放
+  solo(seed){ this.drv=null; this.lock=false; this.acc=0; this.lastHash=null; this.seed=(seed===undefined ? this.native()*4294967296 : seed)>>>0; this.sim='solo'; },
+  ver(){ if(this.officialCompat) return this.officialVer; const own=k=>!k.startsWith('u_'); return ROSTER.filter(c=>!c.custom).length+'.'+MATCHUP.ver+'.'+Object.keys(BALANCE_HP).filter(own).length+'.'+Object.keys(AI_PICK).filter(own).length+(typeof SCRIPT!=='undefined' ? '.s'+SCRIPT.VER : '')+'.b1'; },   // 自制角色不算版本
   defs(ids){ return typeof CUSTOM!=='undefined' ? CUSTOM.defsFor(ids) : []; },          // 队伍里用到的自制角色定义，跟着队伍一起发给对方
   async call(path, body){
     const r=await fetch(this.url+path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body||{})});
@@ -112,8 +114,9 @@ const ONLINE={
   },
   // 一局打完：把结果和一个校验数发给对方，对得上才说明两边看的是同一场
   done(winner){
-    if(!this.sim) return; if(this.drv){ this.drv.done(winner); return; } this.sim=false; this.useNative(); this.endLock();
+    if(!this.sim) return; if(this.drv){ this.drv.done(winner); return; } const solo=this.sim==='solo'; this.sim=false; this.useNative(); this.endLock();
     let h=Math.round(battleT*1000); for(const f of fighters) h=(h*31 + Math.round(f.hp*10) + Math.round(f.x) + Math.round(f.y))>>>0;
+    this.lastHash=h; if(solo) return;
     this.mine={t:'result', winner:String(winner||''), hash:h}; this.cast(this.mine); this.compare();
   },
   compare(){ if(!this.mine || !this.theirs) return;

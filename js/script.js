@@ -5,7 +5,7 @@
 // 每一步能做的事有上限（OPS），写了死循环也不会卡住游戏。没有时间和系统随机数，联机时每台设备算出来的是同一场。
 // 微信不允许小程序带 JavaScript 解释器，所以小游戏版不带这个文件，代码角色只能在网页版用。
 const SCRIPT=(function(){
-  const VER=2;                   // 接口版本：能用的功能变了就加一，联机时两边要一样
+  const VER=3;                   // 接口版本：能用的功能变了就加一，联机时两边要一样
   const MAXCODE=8000, OPS=20000, MAXARR=600, MAXSTR=200, DEPTH=40;
   class Err extends Error{ constructor(line,zh,en){ super(L(zh,en)); this.line=line; } }
   const say=e=>(e.line?L('第 '+e.line+' 行：','Line '+e.line+': '):'')+e.message;
@@ -213,7 +213,7 @@ const SCRIPT=(function(){
   const d2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   // 血量上限的边界：不管怎么涨怎么削，都离开局时不太远，不会出现 1 滴血或者几万血
   const cap0=f=> f.mh0===undefined ? (f.mh0=f.maxHp) : f.mh0;
-  const addMax=(f,x)=>{ const b=cap0(f), me=f===VM.f, lo=Math.min(f.maxHp, Math.max(Math.min(20,b), b*(me?0.3:0.4))), hi=Math.max(f.maxHp, Math.min(1500, b*(me?4:2)));
+  const addMax=(f,x,own)=>{ const b=cap0(f), me=own===undefined ? f===VM.f : own, lo=Math.min(f.maxHp, Math.max(Math.min(20,b), b*(me?0.3:0.4))), hi=Math.max(f.maxHp, Math.min(1500, b*(me?4:2)));
     const m=Math.max(lo,Math.min(hi,f.maxHp+x)), d=m-f.maxHp; f.maxHp=m; f.hp=Math.min(m, d>0 && f.hp>0 ? f.hp+d : f.hp); };
   const kin=()=>fighters.concat(pendingSpawns).filter(u=>u.sk.vm && u.sk.vm.fam===VM.fam && u.alive());
   const mineOnly=(u,what)=>{ if(u===VM.f || u.owner===VM.f) return u; throw new Err(VM.line,what+' 只能指挥自己和自己召唤的','You can only '+what+' yourself and your own summons'); };
@@ -242,7 +242,7 @@ const SCRIPT=(function(){
     // 自己和队友
     heal:{f:(u,v)=>{ const e=U(u); if(e.team!==VM.f.team || (e.hp<=0 && e!==VM.f)) return; if(e.hp<=0){ if(!VM.dying || VM.fam.lives>=3) return; VM.fam.lives++; e.hp=0; } e.hp=Math.min(e.maxHp,e.hp+n(v,0,400,0)); }},
     shield:{f:(u,v)=>{ const e=U(u); if(e.team!==VM.f.team) return; const x=n(v,0,300,0); e.maxShield=Math.max(e.maxShield,x); e.shield=Math.max(e.shield,x); }},
-    grow:{f:(v,u)=>{ const f=u===undefined||u===null?VM.f:U(u); if(f.hp<=0) return; const x=n(v,-200,200,0); if(f.team!==VM.f.team && x>0) return; addMax(f,x); }},
+    grow:{f:(v,u)=>{ const f=u===undefined||u===null?VM.f:U(u); if(f.hp<=0) return; const x=n(v,-200,200,0); addMax(f,x); }},
     pay:{f:v=>{ const f=VM.f; f.hp=Math.max(1,f.hp-n(v,0,400,0)); }}, dodge:{f:s=>{ VM.f.dodgeT=Math.max(VM.f.dodgeT,n(s,0,2,0)); }}, cleanse:{f:()=>{ const f=VM.f; f.slowT=f.dotT=f.silT=f.confT=0; f.dot=0; }},
     // 移动
     moveTo:{f:(x,y,u)=>{ const f=u===undefined||u===null?VM.f:U(u); if(f!==VM.f && f.c.unstoppable) return; f.x=n(x,f.r,W-f.r,f.x); f.y=n(y,f.r,H-f.r,f.y); confine(f); resolveObstacles(f); }}, dash:{f:(a,d,s)=>{ knockback(VM.f,n(a,-1e4,1e4,0),n(d,0,900,0),n(s,0.05,1.5,0.2)); }},
@@ -253,6 +253,15 @@ const SCRIPT=(function(){
     summon:{c:20,f:o=>{ const f=VM.f; o=isObj(o)?o:{}; if(fighters.concat(pendingSpawns).filter(u=>u.owner===f && u.alive()).length>=n(o.max,1,8,3)) return false; const T=(v,list,d)=>list.includes(v)?v:d, nmS=(typeof o.name==='string' && o.name.replace(/[<>&"'`\\\u0000-\u001f]/g,'').slice(0,10)) || L('召唤物','Summon');
       const c={id:'sc_unit', name:nmS, src:'', size:T(o.size,['小','中','大'],'小'), hpRaw:n(o.hp,1,300,50), speed:T(o.speed,['慢','中','快'],'中'), contactRaw:n(o.dmg,0,60,6)*(f.c.atkMul||1), color:COL(o.color,f.c.color), emblem:EMBLEMS[o.emblem]&&own(EMBLEMS,o.emblem)?o.emblem:'dot', skill:{type:'none'}, desc:'', i18n:{name:nmS,src:'',desc:''}};
       if(o.still===true) c.speedMul=0.0001; const m=new Fighter(c,f.team,n(o.x,20,W-20,f.x+Math.random()*50-25),n(o.y,20,H-20,f.y+Math.random()*50-25)); m.isSummon=true; m.summonLife=n(o.life,0.5,30,8); m.owner=f; spawnUnit(m); if(o.think instanceof Fn) VM.think.set(m,o.think); return wrap(m); }},
+    // 借技能：把某个角色的技能挂在自己（或者自己的召唤物）身上，按强度打折。见下面的「分灵」
+    copySkill:{c:150,f:(who,o)=>{ o=isObj(o)?o:{}; const c=whose(who); if(!c || VM.f.hp<=0) return false; const on=o.on===undefined||o.on===null?VM.f:U(o.on); if(on!==VM.f && (on.owner!==VM.f || !on.alive())) return false;
+      const T=o.time===undefined?1e9:n(o.time,0.5,600,10), old=VM.ghosts.find(q=>q.id===c.id && q.on===on); if(old){ old.t=T; return true; }
+      const used=VM.ghosts.reduce((s,q)=>s+q.k,0), k=Math.min(n(o.power,0.05,1,1),1.5-used); if(VM.ghosts.length>=8 || k<0.049) return false;
+      const q=conjure(c,k,on,VM.f); q.t=T; q.move=o.move===undefined ? k>=0.5 : o.move===true; VM.ghosts.push(q); return true; }},
+    dropSkill:{f:(who)=>{ const c=who===undefined||who===null?null:whose(who); for(const q of VM.ghosts) if(!c || q.id===c.id) q.t=0; }},
+    heroes:{c:90,both:1,f:()=>mk(ROSTER.filter(c=>!c.custom && canCopy(c)).map(c=>c.name))},
+    // 换个样子：只换颜色和图腾
+    look:{f:(who)=>{ const c=who===undefined||who===null?null:who instanceof Unit?who.f.c:whose(who); VM.f.skin=c?{color:c.color,emblem:c.emblem}:undefined; }},
     // 分身：分走自己一部分血，跑同一份代码。血量守恒（两边的血和上限加起来等于原来的），全部倒下才算输
     split:{c:120,f:o=>{ const f=VM.f; o=isObj(o)?o:{}; const all=kin(), k=n(o.hp,0.1,0.9,0.5); if(f.hp<=0 || all.length>=n(o.max,2,8,4) || VM.fam.n>=40 || fighters.length+pendingSpawns.length>=90 || Math.min(f.hp*k,f.hp*(1-k))<4) return null;
       const g=o.angle===undefined ? Math.random()*6.2832 : n(o.angle,-1e4,1e4,0), d=n(o.dist,0,200,f.r*2), u=new Fighter(f.c,f.team,Math.max(f.r,Math.min(W-f.r,f.x+Math.cos(g)*d)),Math.max(f.r,Math.min(H-f.r,f.y+Math.sin(g)*d))), b=cap0(f);
@@ -274,8 +283,41 @@ const SCRIPT=(function(){
     text:{draw:1,c:8,f:(x,y,s,col,size,al)=>{ const c=CT; c.globalAlpha=n(al,0,1,1); c.fillStyle=COL(col,'#ffffff'); c.font='bold '+n(size,8,40,13)+'px sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(typeof s==='number'?String(Math.round(s*100)/100):String(typeof s==='string'?s:'').slice(0,16),n(x,-999,9999,0),n(y,-999,9999,0)); }},
     star:{draw:1,c:8,f:(x,y,r,col,rot,al)=>{ FX.star(CT,n(x,-999,9999,0),n(y,-999,9999,0),n(r,1,200,10),rgb(COL(col,'#ffffff')),n(al,0,1,1),n(rot,-1e4,1e4,0),5); }}
   };
+  /* ---------------- 分灵：借别人的技能 ----------------
+     借来的技能由一个看不见的 Fighter（分灵）来跑，它不在 fighters 里：谁也打不到它、选不中它，也不算人头。
+     每一步先把它摆到宿主身上，跑完技能再把结果按强度 k 搬回来：它回的血、加的盾、变快变硬算宿主的；它给敌人上的控制、削的上限打折。
+     伤害用强制平衡那套整体乘 k（scaleSkill）。靠倒流时间、改写生死、拉进另一个空间的技能借不了。 */
+  const NOCOPY=new Set(['none','chronoCicada','rewind','ghostRealm','defiant','otherSelf']);
+  const canCopy=c=>{ if(!c || !c.skill || !SKILLS[c.skill.type] || NOCOPY.has(c.skill.type)) return false; if(c.skill.type!=='script') return true; try{ const u=compile(c.skill.code).used; return !u.has('split') && !u.has('rewind') && !u.has('copySkill'); }catch(e){ return false; } };
+  const whose=w=>{ let c=null; if(w instanceof Unit) c=ROSTER.find(x=>x.id===w.f.c.id)||null; else if(typeof w==='string' && w){ const B=ROSTER.filter(x=>!x.custom); c=B.find(x=>x.id===w||x.name===w)||B.find(x=>x.name.startsWith(w))||null; if(!c) throw new Err(VM.line,'没有叫 '+w+' 的内置角色','No built-in hero called '+w); } else throw new Err(VM.line,'这里要给一个角色或者内置角色的名字','Give a unit or the name of a built-in hero'); return canCopy(c)?c:null; };
+  const lent=new Map();
+  function conjure(c,k,on,owner){ const key=c.id+'|'+k.toFixed(3); let h=lent.get(key); if(!h){ h=JSON.parse(JSON.stringify(c)); for(const q of ['revive','unstoppable','mechanic','mechParams','regen','resist','capHit','luckDodge']) delete h[q]; scaleSkill(h,k*(c.atkMul||1)); if(lent.size>200) lent.clear(); lent.set(key,h); }
+    const g=new Fighter(h,owner.team,on.x,on.y); g.ghost=true; g.isSummon=true; g.owner=owner; g.maxHp=on.maxHp; g.hp=on.hp; g.r=on.r; return { g, id:c.id, c, k, on, t:0, move:false, c0:g.contact, v0:g.speed, born:battleT }; }
+  const PEN=['stunT','silT','confT','slowT','cdSlowT'];
+  function haunt(vm,q,dt){ const f=vm.f, on=q.on, g=q.g, k=q.k; q.t-=dt; const live=f.alive() && on.alive() && q.t>0;
+    if(!live){ g.hp=0; try{ const d=g.c.def; if(d.tickAlways) d.tickAlways(g,dt,g.c.skill); }catch(e){} for(const u of fighters) if(u.owner===g && u.isSummon) u.hp=0; return false; }
+    g.x=on.x; g.y=on.y; g.vx=on.vx; g.vy=on.vy; if(q.mh!==undefined){ g.maxHp=Math.max(10,g.maxHp+on.maxHp-q.mh); g.hp=Math.max(1,Math.min(g.maxHp,g.hp+on.hp-q.hp)); }      // 只传变化量：直接抄宿主的血，攒怨气、挨打触发的技能会以为自己一直在掉血
+    g.realm=on.realm; g.ud=on.ud; g.tb=on.tb; g.weak=on.weak; g.sap=on.sap; g.auraBuff=on.auraBuff; g.erode=on.erode; g.boT=on.boT; g.boP=on.boP; g.critMult=on.critMult; g.kb=null; g.team=on.team; if(g.shield>0 && q.sh) g.shield=Math.min(g.shield,on.shield/k);
+    if(g.c.growth){ g.dmgMult=1+Math.min(g.c.growth.max,(battleT-q.born)*g.c.growth.rate); }
+    for(const z in g.cd) if(g.cd[z]>0) g.cd[z]=Math.max(0,g.cd[z]-dt); for(const z in g.sk.swordCd) if(g.sk.swordCd[z]>0) g.sk.swordCd[z]=Math.max(0,g.sk.swordCd[z]-dt); if(g.dodgeT>0) g.dodgeT-=dt; if(g.counterT>0) g.counterT-=dt;
+    const es=fighters.filter(e=>e.team!==on.team && e.hp>0), was=es.map(e=>[e.hp+e.shield,e.maxHp,e.sap,e.kb,PEN.map(z=>e[z]||0)]), cnt=new Set(fighters), hp=g.hp, mh=g.maxHp, sh=g.shield, dg=g.dodgeT, bl=g.blocks, x=g.x, y=g.y, vx=g.vx, vy=g.vy, d=g.c.def;
+    try{ if(on.stunT<=0 && on.silT<=0) tickSkill(g,on.cdSlowT>0?dt*on.cdSlowMul:dt); if(d.tickAlways){ dmgK=g.c.atkMul||1; d.tickAlways(g,dt,g.c.skill); } }catch(e){ dmgK=1; if(!headless) console.warn(q.id,e); return false; } dmgK=1;
+    es.forEach((e,i)=>{ const w=was[i], cap=e.maxHp*(k<1?0.5*k:1), lost=w[0]-(e.hp+e.shield); if(k<1 && lost>cap) e.hp+=lost-cap;                       // 秒杀、斩杀这种不按伤害算的：强度不满就一下最多打掉一截
+      if(k<1){ PEN.forEach((z,j)=>{ if((e[z]||0)>w[4][j]) e[z]=w[4][j]+(e[z]-w[4][j])*k; }); if(e.maxHp<w[1]) e.maxHp=w[1]-(w[1]-e.maxHp)*k; if(e.sap>w[2]) e.sap=w[2]+(e.sap-w[2])*k; if(e.kb && e.kb!==w[3]){ e.kb.vx*=k; e.kb.vy*=k; } }
+      if(e.hp<=0 && !e._scd){ e._scd=true; vm.ev.push(['kill',wrap(e)]); } });
+    for(const u of fighters.concat(pendingSpawns)) if(!cnt.has(u) && u.team===on.team){ u.isSummon=true; if(!u.owner) u.owner=g; if(k<1){ u.maxHp*=k; u.hp*=k; u.contact*=k; u.baseContact*=k; } }
+    if(g.maxHp>mh+0.01) addMax(on,(g.maxHp-mh)*k,on===f); const dh=g.hp-hp-(g.maxHp-mh>0?g.maxHp-mh:0); if(dh>0) on.hp=Math.min(on.maxHp,on.hp+dh*k); else if(dh<0) on.hp=Math.max(1,on.hp+dh*k);
+    if(g.shield>sh){ q.sh=true; const c=Math.max(on.maxShield,g.maxShield*k); on.maxShield=c; on.shield=Math.min(c,on.shield+(g.shield-sh)*k); }
+    q.hp=on.hp; q.mh=on.maxHp;
+    if(g.dodgeT>dg) on.dodgeT=Math.max(on.dodgeT,g.dodgeT*k); if(g.blocks>bl && k>=0.5) on.blocks+=g.blocks-bl;
+    if(q.move){ if(g.x!==x || g.y!==y){ on.x=g.x; on.y=g.y; confine(on); resolveObstacles(on); } if(g.kb) on.kb=g.kb; if(g.vx!==vx || g.vy!==vy){ on.vx=g.vx; on.vy=g.vy; } }
+    return true; }
+  // 借来的技能让宿主变快、变硬、撞得更疼、会反伤的部分：每一步重新汇总
+  function blend(vm){ const by=new Map(); for(const q of vm.ghosts){ const g=q.g, m=by.get(q.on)||{s:1,c:1,t:1,r:0,d:0}, mix=v=>1+(Math.max(0.3,Math.min(3,v))-1)*q.k; by.set(q.on,m); m.s*=mix(g.speed/q.v0); m.c*=q.c0>0 ? mix(g.contact/q.c0) : 1; m.t*=mix(g.takeMul); m.r+=((g.c.reflect||0)+(g.counterT>0?(g.c.counterRatio||1):0))*q.k; m.d+=(q.c.luckDodge||0)*q.k; }
+    for(const u of vm.host) if(!by.has(u)) u.gx=undefined; vm.host=[...by.keys()]; for(const [u,m] of by){ m.s=Math.min(2,m.s); m.c=Math.min(3,m.c); m.t=Math.max(0.4,m.t); m.d=Math.min(0.35,m.d); u.gx=m; } }
+  function ghostArt(ctx,over){ for(const f of fighters){ const vm=f.sk.vm; if(!vm || !vm.ghosts.length || !f.alive()) continue; for(const q of vm.ghosts){ const g=q.g; if(!q.on.alive() || g.hp<=0) continue; g.x=q.on.x; g.y=q.on.y; ctx.save(); try{ if(!over) skillArt(g,g.c.skill,q.k>=0.5); else { if(q.k>=0.5) FX.front(ctx,g); if(g.c.def.drawOver) g.c.def.drawOver(g,ctx,g.c.skill); } }catch(e){} ctx.restore(); } } }
   const P=v=>{ if(v instanceof Unit) return v.f; if(isObj(v) || Array.isArray(v)) return {x:n(Array.isArray(v)?v[0]:v.x,-9999,9999,0), y:n(Array.isArray(v)?v[1]:v.y,-9999,9999,0)}; return U(v); };
-  const LATER=new Set(['shared','clones','summons','boost','split','text','born','lost']);
+  const LATER=new Set(['copySkill','dropSkill','heroes','look','shared','clones','summons','boost','split','text','born','lost']);
   const HOOKS=['start','tick','hurt','kill','ram','land','die','born','lost','draw'];
 
   /* ---------------- 特效（fx） ---------------- */
@@ -298,12 +340,12 @@ const SCRIPT=(function(){
     vm.deep=0; if(mode===1) vm.fresh=new Set(); try{ return fn(); } catch(e){ if(!(e instanceof Err)){ const x=new Err(vm.line,'出错了：'+e.message,'Failed: '+e.message); e=x; } lastErr=say(e); if(mode===1) vm.derr=lastErr; else vm.err=lastErr; } finally { VM=v0; MODE=m0; } }
   function hook(vm,name,args,mode){ const i=vm.prog.hooks[name]; if(i===undefined || vm.err || (mode===1 && vm.derr)) return; enter(vm,mode||0,()=>call(vm.r.v[i],args||[])); }
   function boot0(f,s){
-    const prog=compile(s.code), vm=f.sk.vm={ f, prog, r:{v:new Array(prog.size),up:null}, ops:0, at:-1, derr:null, deep:0, line:1, err:null, time:0, castT:0, castMax:0, cds:{}, shots:[], ev:[], go:null, power:1, haste:1, ram:1, speed0:f.speed, r0:f.r, gen:0, fam:{n:1, lives:0, data:Object.create(null)}, data:new Map(), think:new Map(), gone:new Set(), dying:false, dead:false, from:0 };
+    const prog=compile(s.code), vm=f.sk.vm={ f, prog, r:{v:new Array(prog.size),up:null}, ops:0, at:-1, derr:null, deep:0, line:1, err:null, time:0, castT:0, castMax:0, cds:{}, shots:[], ev:[], go:null, power:1, haste:1, ram:1, speed0:f.speed, r0:f.r, gen:0, fam:{n:1, lives:0, data:Object.create(null)}, data:new Map(), think:new Map(), gone:new Set(), ghosts:[], host:[], dying:false, dead:false, from:0 };
     Object.setPrototypeOf(vm,VMbox.prototype); if(prog.used.has('split') && prog.used.has('rewind')) vm.err=L('split 和 rewind 不能放在同一个角色里','split and rewind cannot be used by the same hero'); if(vm.err){ lastErr=vm.err; return vm; }
     enter(vm,0,()=>prog.init(vm.r)); hook(vm,'start'); return vm; }
   const clone=(v,seen)=>{ if(Array.isArray(v)){ if(seen.has(v)) return seen.get(v); const o=[]; seen.set(v,o); for(const x of v) o.push(clone(x,seen)); return o; } if(isObj(v)){ if(seen.has(v)) return seen.get(v); const o=Object.create(null); seen.set(v,o); for(const k in v) o[k]=clone(v[k],seen); return o; } return v; };
   // 分身的那份代码：变量照抄一份（各改各的），函数换成分身自己的，不然分身会改到本体的变量
-  function twin(a,u){ const vm=Object.assign(Object.create(VMbox.prototype), a, { f:u, r:{v:new Array(a.prog.size),up:null}, ops:0, at:-1, derr:null, deep:0, cds:Object.assign({},a.cds), shots:[], ev:[], go:null, gen:a.gen+1, think:new Map(), gone:new Set(a.gone), dying:false, dead:false });
+  function twin(a,u){ const vm=Object.assign(Object.create(VMbox.prototype), a, { f:u, r:{v:new Array(a.prog.size),up:null}, ops:0, at:-1, derr:null, deep:0, cds:Object.assign({},a.cds), shots:[], ev:[], go:null, gen:a.gen+1, think:new Map(), gone:new Set(a.gone), ghosts:[], host:[], dying:false, dead:false });
     enter(vm,0,()=>a.prog.init(vm.r)); const seen=new Map([[a.r,vm.r]]), me=wrap(a.f), it=wrap(u);
     const frame=r=>{ if(!r) return r; if(seen.has(r)) return seen.get(r); const o={v:[],up:null,ret:undefined}; seen.set(r,o); o.up=frame(r.up); o.v=r.v.map(copy); return o; };
     const copy=v=>{ if(v===me) return it; if(v===null || typeof v!=='object' || v instanceof Unit) return v; if(seen.has(v)) return seen.get(v);
@@ -318,7 +360,7 @@ const SCRIPT=(function(){
     cd:(f)=>{ const v=f.sk.vm; return v && v.castMax ? {t:Math.max(0,v.castT), total:v.castMax} : null; },
     badges:(s)=>[L('新机制','New mechanic')].concat(s.tags||[]),
     tick(f,dt,s){ const vm=f.sk.vm||boot0(f,s); if(vm.err) return; vm.castT-=dt; for(const k in vm.cds) vm.cds[k]-=dt; vm.go=null; events(vm); hook(vm,'tick',[dt]); },
-    tickAlways(f,dt,s){ const vm=f.sk.vm; if(!vm) return; if(!f.alive()){ vm.shots=[]; return; } vm.time+=dt; vm.dead=false;
+    tickAlways(f,dt,s){ const vm=f.sk.vm; if(!vm) return; if(vm.ghosts.length || vm.host.length){ vm.ghosts=vm.ghosts.filter(q=>haunt(vm,q,dt)); blend(vm); } if(!f.alive()){ vm.shots=[]; return; } vm.time+=dt; vm.dead=false;
       for(const b of vm.shots){ if(b.h>0){ const tg=f.nearestEnemy(); if(tg){ let d=Math.atan2(tg.y-b.y,tg.x-b.x)-b.a; while(d>Math.PI) d-=2*Math.PI; while(d<-Math.PI) d+=2*Math.PI; b.a+=Math.max(-b.h*dt,Math.min(b.h*dt,d)); } }
         b.x+=Math.cos(b.a)*b.sp*dt; b.y+=Math.sin(b.a)*b.sp*dt; b.t-=dt; if(b.t<=0 || outOfArena(b.x,b.y) || (!b.wall && obstacleAt(b.x,b.y,Math.min(b.r,6)))){ b.dead=true; hook(vm,'land',[null,b.x,b.y,b.tag]); continue; }
         for(const e of f.enemies()){ if(b.seen.includes(e) || Math.hypot(e.x-b.x,e.y-b.y)>=e.r+b.r) continue; b.seen.push(e); enter(vm,0,()=>single(e,b.v)); hook(vm,'land',[wrap(e),b.x,b.y,b.tag]); if(!b.pierce){ b.dead=true; break; } } }
@@ -414,12 +456,14 @@ shared 是一个对象，本体和所有分身共用，比如 shared.total = (sh
 时机：cast(秒) 主动技能，冷却好了返回 true 并重新计时（玩家操控时要按技能键才会 true，所以主要技能用它，并且把距离判断写在它前面）；cd('名字', 秒) 其它独立的计时，好了返回 true 并重新计时；rand(a, b)；chance(概率)
 伤害：hit(谁, 伤害) 单体，可能被闪避，打中返回 true；area(x, y, 半径, 伤害) 范围，返回被波及的人；line(x1, y1, x2, y2, 宽, 伤害) 直线，返回被波及的人；burn(谁, 每秒伤害, 秒)。伤害参考：每秒一次的普攻大约 ${M.dmg['中']}，几秒一次的大招 30 到 60。每一步都打的持续伤害要乘 dt
 控制：slow(谁, 速度倍率, 秒) stun(谁, 秒) silence(谁, 秒) confuse(谁, 秒) push(谁, 角度, 距离, 用时) pull(谁, x, y, 速度, dt)
-临时增减益（敌人、队友、自己都能给）：boost(谁, {speed: 0.3 到 2, power: 伤害 0.4 到 2, taken: 受伤 0.5 到 2}, 秒数最多 10)，不写的就是不变，同一个人身上只留最新的一份
-自己和队友：heal(谁, 数值) shield(谁, 数值) grow(数值) 加自己的血量上限，grow(数值, 谁) 改别人的：队友能加能减，敌人只能减（负数）。上限有边界：自己是开局的 0.3 到 4 倍，别人 0.4 到 2 倍  pay(数值) 扣自己的血（不会扣死） dodge(秒) 躲单体攻击  cleanse() 清掉负面状态
+临时增减益（敌人、队友、自己都能给）：boost(谁, {speed: 0.3 到 2, power: 伤害 0.4 到 2, taken: 受伤 0.5 到 2}, 秒数最多 10)，不写的就是不变，同一个人身上只留最新的一份。填的是倍率：想减就填小于 1 的（0.6 是减四成），不要填负数
+自己和队友：heal(谁, 数值) shield(谁, 数值) grow(数值) 加自己的血量上限，grow(数值, 谁) 改别人的，正数加、负数减，敌人队友都行（按比例就写 grow(e.maxHp * 0.25, e)）。上限有边界：自己是开局的 0.3 到 4 倍，别人 0.4 到 2 倍  pay(数值) 扣自己的血（不会扣死） dodge(秒) 躲单体攻击  cleanse() 清掉负面状态
 移动：moveTo(x, y) 瞬移，moveTo(x, y, 谁) 把别人挪过去  dash(角度, 距离, 用时) 冲刺  walk(角度) 这一步往哪走（每一步都要写，不写就按 ai 走）
 飞行物：shoot(谁或角度, {dmg, speed, size, life, homing 追踪强度 0 到 12, pierce:true 穿透, ghost:true 穿墙, color, tag, x, y})
 召唤：summon({name, hp, speed:'中', size:'小', dmg 撞击伤害, life 秒, max 同时最多几个, still:true 不动, color, emblem, x, y, think:(u, dt) => {...}})，返回召唤物或 false。think 是召唤物自己的脑子，每一步都跑，u 是它自己：里面用 walk(角度, u) 指挥它走，nearest(u) 找离它最近的敌人，shoot(谁, {x: u.x, y: u.y}) 从它那里开火
 分身：split({hp: 分走多少血 0.1 到 0.9, max: 本体加分身最多几个 2 到 8, angle, dist}) 分出一个真正的自己：跑同一份代码，也能继续分，变量各记各的，全部倒下才算输。血量守恒，不会凭空变多；但每个分身都会出手，分得多就把 me.power 调低。返回分身，分不了返回 null。不能和 rewind 一起用
+借技能：copySkill(谁, {power: 强度 0.05 到 1, time: 秒, on: 召唤物}) 把这个角色的技能挂到自己身上，自动放，和自己的代码同时生效。谁可以是场上的角色，也可以是内置角色的名字，比如 copySkill('纪宁', {power: 0.3})。伤害、控制、回血都按 power 打折；time 不写就是一直有；写 on 就挂到自己的召唤物身上，召唤物也能放技能。同时最多 8 个，power 加起来最多 1.5。借到返回 true，借不了返回 false。只要借一次，不用每步都写。dropSkill(谁) 还回去，不写就是全还。heroes() 是所有能借的内置角色名字的列表，随机一个：const l = heroes(); copySkill(l[Math.floor(rand(0, l.length))])
+换样子：look(谁) 颜色和图腾变成那个角色的，look() 变回来
 时光倒流：rewind(秒) 整个战场回到几秒前（最多 5；自己的变量和成长不倒流，用过之后要重新等这么多秒），rewind(秒, 谁) 只倒一个人
 特效（写在 tick 这些函数里，自己会消失）：fx('boom', x, y, 半径, 颜色) fx('ring', x, y, 半径, 颜色) fx('bolt', x1, y1, x2, y2, 颜色) fx('beam', x1, y1, x2, y2, 颜色) fx('slash', x, y, 角度, 长度, 颜色) fx('spark', x, y, 颜色)
 画图（只能写在 draw 里；draw 里不能改变量、不能用上面的功能）：circle(x, y, 半径, 颜色, 透明度) ring(x, y, 半径, 颜色, 线宽, 透明度) arc(x, y, 半径, 起始角, 结束角, 颜色, 线宽, 透明度) stroke(x1, y1, x2, y2, 颜色, 线宽, 透明度) poly([[x, y], ...], 颜色, 透明度) bolt(x1, y1, x2, y2, 颜色, 透明度) sword(x, y, 角度, 长度, 颜色, 透明度) star(x, y, 半径, 颜色, 旋转, 透明度) text(x, y, '文字', 颜色, 字号, 透明度)
@@ -467,12 +511,14 @@ targets: nearest() weakest() farthest() return an enemy or null; nearest(who or 
 timing: cast(seconds) the main skill: true when ready, then restarts (under player control it also needs the skill key, so use it for the main skill and test the distance before it); cd('name', seconds) any other timer; rand(a, b); chance(p)
 damage: hit(who, dmg) single target, can be dodged, returns true on a hit; area(x, y, radius, dmg) returns everyone caught; line(x1, y1, x2, y2, width, dmg) returns everyone caught; burn(who, dps, seconds). A once-a-second attack does about ${M.dmg['中']}; a big move every few seconds 30 to 60. Damage dealt every step must be multiplied by dt
 control: slow(who, speedMul, s) stun(who, s) silence(who, s) confuse(who, s) push(who, angle, distance, time) pull(who, x, y, speed, dt)
-timed boosts (enemies, allies or yourself): boost(who, {speed: 0.3 to 2, power: damage 0.4 to 2, taken: damage taken 0.5 to 2}, seconds up to 10); anything left out stays normal, and only the newest boost on a unit counts
-self and allies: heal(who, n) shield(who, n) grow(n) raises your max HP, grow(n, who) someone else's: allies up or down, enemies down only (negative). Limits: yours 0.3 to 4 times the starting value, others 0.4 to 2 times; pay(n) spends own HP (never fatal); dodge(s) avoids single-target attacks; cleanse()
+timed boosts (enemies, allies or yourself): boost(who, {speed: 0.3 to 2, power: damage 0.4 to 2, taken: damage taken 0.5 to 2}, seconds up to 10); anything left out stays normal, and only the newest boost on a unit counts. These are multipliers: to weaken, use a value below 1 (0.6 means 40% less), never a negative number
+self and allies: heal(who, n) shield(who, n) grow(n) raises your max HP, grow(n, who) someone else's, positive adds and negative removes, enemies and allies alike (for a share write grow(e.maxHp * 0.25, e)). Limits: yours 0.3 to 4 times the starting value, others 0.4 to 2 times; pay(n) spends own HP (never fatal); dodge(s) avoids single-target attacks; cleanse()
 movement: moveTo(x, y) blink, moveTo(x, y, who) relocates someone else; dash(angle, distance, time); walk(angle) heading for this step (call it every step; otherwise ai decides)
 projectiles: shoot(who or angle, {dmg, speed, size, life, homing 0 to 12, pierce:true, ghost:true through walls, color, tag, x, y})
 summons: summon({name, hp, speed:'中', size:'小', dmg ram damage, life seconds, max at once, still:true, color, emblem, x, y, think:(u, dt) => {...}}) returns the summon or false. think is the summon's own brain, run every step with u as the summon: walk(angle, u) steers it, nearest(u) finds its closest enemy, shoot(who, {x: u.x, y: u.y}) fires from it
 clones: split({hp: share given away 0.1 to 0.9, max: you plus clones 2 to 8, angle, dist}) makes a real second you: same code, can split again, own variables, and you only lose when all are down. HP is conserved; every clone attacks though, so lower me.power when there are many. Returns the clone, or null when it cannot split. Cannot be combined with rewind
+borrowed skills: copySkill(who, {power: 0.05 to 1, time: seconds, on: summon}) attaches that hero's skill to you; it fires by itself alongside your own code. who is a unit on the field or a built-in hero's Chinese name, e.g. copySkill('纪宁', {power: 0.3}). Damage, control and healing scale with power; without time it stays for good; with on it goes to one of your summons, so summons can have skills too. At most 8 at once, power adding up to 1.5 at most. Returns true, or false when that skill cannot be borrowed. Call it once, not every step. dropSkill(who) gives it back, all of them without an argument. heroes() lists every built-in hero that can be borrowed
+appearance: look(who) takes that hero's colour and emblem, look() changes back
 time: rewind(seconds) puts the whole battlefield back (max 5; your own variables and growth stay, and it needs that many seconds of history again after each use); rewind(seconds, who) only one unit
 effects (inside tick and the like; they fade by themselves): fx('boom', x, y, radius, color) fx('ring', x, y, radius, color) fx('bolt', x1, y1, x2, y2, color) fx('beam', x1, y1, x2, y2, color) fx('slash', x, y, angle, length, color) fx('spark', x, y, color)
 drawing (only inside draw, which may not change variables or use the actions above): circle(x, y, r, color, alpha) ring(x, y, r, color, width, alpha) arc(x, y, r, from, to, color, width, alpha) stroke(x1, y1, x2, y2, color, width, alpha) poly([[x, y], ...], color, alpha) bolt(x1, y1, x2, y2, color, alpha) sword(x, y, angle, length, color, alpha) star(x, y, r, color, rotation, alpha) text(x, y, 'words', color, size, alpha)
@@ -487,7 +533,7 @@ ${EX()}
 THE HERO I WANT
 (describe it here)`); }
 
-  HOOK.hurt=onHurt; HOOK.ram=onRam; HOOK.die=onDie; HOOK.heading=heading; HOOK.paint=paint; HOOK.reset=()=>{ FXS=[]; };
+  HOOK.ghosts=ghostArt; HOOK.hurt=onHurt; HOOK.ram=onRam; HOOK.die=onDie; HOOK.heading=heading; HOOK.paint=paint; HOOK.reset=()=>{ FXS=[]; };
   // 试跑没有画面，另外拿一块看不见的画布把 draw 跑一遍，写错了也能查出来
   let PC=null;
   const probe=f=>{ const v=f.sk.vm; if(!v || v.err || v.prog.hooks.draw===undefined) return; if(!PC) PC=document.createElement('canvas').getContext('2d'); CT=PC; hook(v,'draw',[],1); };
